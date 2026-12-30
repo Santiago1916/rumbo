@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Núcleo
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift test --package-path core
+
+  ios:
+    name: iPhone (${{ matrix.environment }})
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        environment: [development, production]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: command -v xcodegen || brew install xcodegen
+      - if: matrix.environment == 'development'
+        run: make ios-test
+      - if: matrix.environment == 'production'
+        run: make ios-build ENV=production
+
+  watch:
+    name: Reloj y Cauce
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - run: make watch-test
+      - name: Planning
+        run: npm ci && node tools/ops.js check planning
+        working-directory: ops
