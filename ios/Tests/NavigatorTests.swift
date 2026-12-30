@@ -57,6 +57,34 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(navigator.phase, .moving)
     }
 
+    func testOffersTrafficOnlyWhileDriving() async {
+        location.move(0, 0)
+        XCTAssertNil(navigator.trafficDestination)
+        await navigator.start(to: home)
+        // El modo de la búsqueda puede cambiar sin afectar al viaje en curso.
+        navigator.mode = .foot
+        XCTAssertEqual(navigator.trafficDestination, home.coordinate)
+        navigator.stop()
+        XCTAssertNil(navigator.trafficDestination)
+
+        navigator.close()
+        await navigator.start(to: home)
+        XCTAssertEqual(navigator.phase, .moving)
+        XCTAssertNil(navigator.trafficDestination, "a pie no hay tráfico que consultar")
+    }
+
+    func testTrafficLinksPointToTheDestination() {
+        let cali = Coordinate(lat: 3.4516, lon: -76.532)
+        XCTAssertEqual(
+            TrafficApp.waze.url(to: cali).absoluteString,
+            "https://waze.com/ul?ll=3.451600,-76.532000&navigate=yes"
+        )
+        XCTAssertEqual(
+            TrafficApp.appleMaps.url(to: cali).absoluteString,
+            "https://maps.apple.com/?daddr=3.451600,-76.532000&dirflg=d"
+        )
+    }
+
     func testMapThemeCanChangeDuringTheTrip() async {
         location.move(0, 0)
         navigator.settings.theme = .day

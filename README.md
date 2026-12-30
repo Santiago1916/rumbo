@@ -70,7 +70,9 @@ Más detalle: [arquitectura](docs/ARCHITECTURE.md) · [protocolo](docs/PROTOCOL.
 - Las rutas y búsquedas usan servidores comunitarios, que reciben origen, destino y texto buscado. Sirven para desarrollar,
   no para publicar.
 - Las calles vienen de [OpenFreeMap](https://openfreemap.org), gratuito y sin garantía de servicio. Si falla, se usa Overpass.
-- "Auto o moto" usa rutas de auto. No hay voz, tráfico ni modo sin conexión.
+- "Auto o moto" usa rutas de auto. No hay voz ni modo sin conexión.
+- La hora de llegada no cuenta el tráfico, porque OpenStreetMap no lo tiene. **Ver tráfico** abre el destino en Waze o
+  Apple Maps, que lo reciben solo si pulsas ese botón.
 
 ## Créditos
 
