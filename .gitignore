@@ -1,0 +1,20 @@
+.DS_Store
+core/.build/
+
+# Rutas de una sola máquina
+.claude/settings.local.json
+
+# Firma y compilación del reloj
+*.p12
+*.p7b
+*.cer
+*.csr
+watch/.hvigor/
+watch/**/build/
+watch/oh_modules/
+watch/local.properties
+
+# >>> cauce
+# Lo escribe Cauce al instalar o actualizar, y destroy lo saca. Lo tuyo va fuera de estas marcas.
+.claude/workflows/
+# <<< cauce
