@@ -1,0 +1,6 @@
+{
+  "watchPackage": "org.rumbo.watch.dev",
+  "phonePackage": "org.rumbo.ios.dev",
+  "phoneFingerprint": "RUMBO",
+  "appName": "Rumbo Dev"
+}

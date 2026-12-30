@@ -1,0 +1,43 @@
+/* Medidas de diseño: la pantalla mide 454 de ancho */
+.page {
+  width: 454px;
+  height: 454px;
+  background-color: #000000;
+}
+.map {
+  width: 454px;
+  height: 454px;
+}
+.over {
+  width: 454px;
+  height: 454px;
+  flex-direction: column;
+  align-items: center;
+}
+.dist {
+  width: 170px;
+  height: 56px;
+  margin-top: 34px;
+  margin-left: 70px;
+  font-size: 44px;
+  color: #ffffff;
+  text-align: center;
+}
+.street {
+  width: 330px;
+  height: 36px;
+  font-size: 26px;
+  color: #ffffff;
+  text-align: center;
+}
+.gap {
+  width: 10px;
+  height: 264px;
+}
+.trip {
+  width: 260px;
+  height: 36px;
+  font-size: 24px;
+  color: #b4b4bc;
+  text-align: center;
+}

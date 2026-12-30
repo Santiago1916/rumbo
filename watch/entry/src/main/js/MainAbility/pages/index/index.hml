@@ -1,0 +1,10 @@
+<stack class="page">
+  <canvas if="{{ side === 0 }}" ref="a" class="map"></canvas>
+  <canvas if="{{ side === 1 }}" ref="b" class="map"></canvas>
+  <div class="over">
+    <text class="dist" style="color: {{ color }};">{{ dist }}</text>
+    <text class="street">{{ street }}</text>
+    <div class="gap"></div>
+    <text class="trip">{{ trip }}</text>
+  </div>
+</stack>

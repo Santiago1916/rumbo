@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Rumbo Dev"
+    },
+    {
+      "name": "description",
+      "value": "Navegación con OpenStreetMap"
+    },
+    {
+      "name": "vibrate_reason",
+      "value": "Avisar antes de cada giro"
+    }
+  ]
+}
