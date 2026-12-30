@@ -2,47 +2,106 @@ import Foundation
 import RumboCore
 import RumboOSM
 
-// Recorre una ruta real de Cali y guarda los mensajes que recibiría el reloj.
-//   swift run rumbo-simulate viaje.jsonl
+// Simula viajes por Cali con rutas reales. Usa servidores comunitarios: no lo ejecutes en CI.
+//   rumbo-simulate viaje <salida.jsonl>    un viaje completo
+//   rumbo-simulate desvio <salida.jsonl>   omite un giro y recalcula
+//   rumbo-simulate validar [viaje]         varios viajes, modos y niveles de ruido; o solo los que contengan ese texto
 
-guard CommandLine.arguments.count == 2 else {
-    print("Uso: rumbo-simulate <salida.jsonl>")
-    exit(2)
-}
-
+setvbuf(stdout, nil, _IOLBF, 0) // Que el avance se vea aunque la salida vaya a un archivo
 let osm = OSMClient(endpoints: .community)
-let start = Coordinate(lat: 3.4305, lon: -76.5415) // Cerca del Parque del Perro
-guard let target = try await osm.places(matching: "Zoológico de Cali", near: start).first else {
-    print("No se encontró el destino")
-    exit(1)
-}
-let route = try await osm.route(from: start, course: nil, to: target.coordinate, mode: .car, destination: target.name)
-let streets = try await osm.streets(along: route.slice(from: 0, to: route.length))
-print("\(target.name): \(Int(route.length)) m, \(route.maneuvers.count) maniobras, \(streets.count) calles")
+let park = Coordinate(lat: 3.4305, lon: -76.5415) // Cerca del Parque del Perro
+let zoo = Coordinate(lat: 3.4483, lon: -76.5577)
 
-var tracker = RouteTracker(route: route)
-var lines: [String] = []
-var largest = 0
-// 30 km/h, un cuadro cada 2 s, con ruido de GPS de hasta 8 m.
-for (n, distance) in stride(from: 0, through: route.length, by: 30 / 3.6 * 2).enumerated() {
-    let exact = route.position(at: distance).coordinate
-    let noise = 8 / 111_195.0
-    let noisy = Coordinate(lat: exact.lat + sin(Double(n)) * noise, lon: exact.lon + cos(Double(n) * 1.7) * noise)
-    let progress = tracker.update(noisy)
-    if progress.offRoute {
-        print("Falso desvío en el cuadro \(n)")
+/// Como la app: solo las calles del primer tramo de la ruta.
+func streets(_ route: Route, limit: Double = 4000) async -> [[Coordinate]] {
+    let path = route.slice(from: 0, to: min(limit, route.length))
+    for pause: UInt64 in [20, 40] {
+        do {
+            return try await osm.streets(along: path)
+        } catch {
+            print("  el servidor de calles no respondió: espero \(pause) s")
+            try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+        }
+    }
+    print("  sin calles: el tamaño de los mensajes queda sin comprobar")
+    return []
+}
+
+/// Primer giro claro con espacio suficiente antes y después.
+func missableTurn(_ route: Route) -> Int? {
+    route.maneuvers.indices.first {
+        [.left, .right].contains(route.maneuvers[$0].turn) && route.maneuvers[$0].along > 300
+            && ($0 == 0 || route.maneuvers[$0].along - route.maneuvers[$0 - 1].along > 60)
+    }
+}
+
+func detour(_ route: Route, streets nearby: [[Coordinate]], to target: Coordinate, name: String) async throws -> Drive {
+    var drive = Drive(mode: .car, noise: 5)
+    guard let turn = missableTurn(route) else { return drive }
+    if let place = drive.miss(turn, of: route, streets: nearby) {
+        let next = try await osm.route(from: place.coordinate, course: place.course, to: target, mode: .car, destination: name)
+        let start = next.position(at: 0)
+        let gap = abs(start.heading - place.course).truncatingRemainder(dividingBy: 360)
+        print("  recalculó \(Int(Geo.distance(start.coordinate, place.coordinate))) m aparte, girando \(Int(min(gap, 360 - gap)))°")
+        drive.follow(next, streets: nearby + (await streets(next)))
+    }
+    return drive
+}
+
+func finish(_ drive: Drive, saveTo path: String) throws {
+    guard drive.problems.isEmpty else {
+        drive.problems.forEach { print("✗ \($0)") }
         exit(1)
     }
-    let frame = WatchFrame.make(
-        sequence: n, maneuver: progress.nextIndex, progress: progress, route: route, streets: streets,
-        eta: "10:50", metersPerUnit: TravelMode.car.metersPerUnit, keepScreenOn: true
-    ).encoded()
-    largest = max(largest, frame.count)
-    lines.append(String(decoding: frame, as: UTF8.self))
+    try drive.lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+    print("\(drive.lines.count) cuadros, el mayor de \(drive.largest) bytes")
 }
-guard largest <= WatchFrame.maxBytes else {
-    print("Mensaje de \(largest) bytes: supera el límite")
-    exit(1)
+
+func validate(only filter: String?) async throws {
+    let trips: [(name: String, from: Coordinate, to: Coordinate, mode: TravelMode)] = [
+        ("Parque del Perro → Zoológico", park, zoo, .car),
+        ("Zoológico → Parque del Perro", zoo, park, .car),
+        ("Chipichape → Unicentro", Coordinate(lat: 3.4760, lon: -76.5275), Coordinate(lat: 3.3740, lon: -76.5390), .car),
+        ("Terminal → Univalle", Coordinate(lat: 3.4650, lon: -76.5220), Coordinate(lat: 3.3755, lon: -76.5320), .car),
+        ("Granada → San Antonio en bici", Coordinate(lat: 3.4585, lon: -76.5330), Coordinate(lat: 3.4470, lon: -76.5405), .bike),
+        ("Bulevar del Río → San Antonio a pie", Coordinate(lat: 3.4525, lon: -76.5335), Coordinate(lat: 3.4470, lon: -76.5405), .foot),
+    ]
+    var failed = 0
+    func report(_ label: String, _ drive: Drive) {
+        let status = drive.problems.isEmpty ? "✓" : "✗"
+        print("  \(status) \(label): \(drive.lines.count) cuadros, máx. \(drive.largest) bytes, error máx. \(Int(drive.worstError)) m")
+        drive.problems.prefix(5).forEach { print("      \($0)") }
+        failed += drive.problems.isEmpty ? 0 : 1
+    }
+    for trip in trips where filter.map(trip.name.contains) ?? true {
+        let route = try await osm.route(from: trip.from, course: nil, to: trip.to, mode: trip.mode, destination: "Destino")
+        let nearby = await streets(route)
+        print("\(trip.name): \(Int(route.length)) m, \(route.maneuvers.count) maniobras")
+        for noise in [3.0, 10, 20] {
+            var drive = Drive(mode: trip.mode, noise: noise)
+            drive.follow(route, streets: nearby)
+            report("ruido de \(Int(noise)) m", drive)
+        }
+        if trip.mode == .car { report("giro omitido", try await detour(route, streets: nearby, to: trip.to, name: "Destino")) }
+    }
+    if failed > 0 { exit(1) }
 }
-try lines.joined(separator: "\n").write(toFile: CommandLine.arguments[1], atomically: true, encoding: .utf8)
-print("\(lines.count) cuadros, el mayor de \(largest) bytes")
+
+let arguments = CommandLine.arguments.dropFirst()
+switch (arguments.first, arguments.dropFirst().first) {
+case let ("viaje", path?), let ("desvio", path?):
+    let route = try await osm.route(from: park, course: nil, to: zoo, mode: .car, destination: "Zoológico de Cali")
+    let nearby = await streets(route, limit: route.length)
+    if arguments.first == "viaje" {
+        var drive = Drive(mode: .car, noise: 5)
+        drive.follow(route, streets: nearby)
+        try finish(drive, saveTo: path)
+    } else {
+        try finish(try await detour(route, streets: nearby, to: zoo, name: "Zoológico de Cali"), saveTo: path)
+    }
+case let ("validar", filter):
+    try await validate(only: filter)
+default:
+    print("Uso: rumbo-simulate viaje|desvio <salida.jsonl> | validar [viaje]")
+    exit(2)
+}

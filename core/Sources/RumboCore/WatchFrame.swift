@@ -20,11 +20,14 @@ public struct WatchFrame: Codable, Equatable, Sendable {
     public var k = "f"
     public var q: Int
     public var o: Int
+    public var l: Int
+    public var c: String
     public var i: Int
     public var d: String
     public var m: Int
     public var s: String
     public var x: Int
+    public var t: String
     public var e: String
     public var r: Int
     public var p: [[Int]]
@@ -33,6 +36,8 @@ public struct WatchFrame: Codable, Equatable, Sendable {
     /// Wear Engine admite 1 KB; dejamos margen para la cabecera.
     public static let maxBytes = 960
     static let maxNameBytes = 80
+    /// Dos giros más cercanos que esto se anuncian juntos: en auto no hay tiempo de mostrar el segundo.
+    public static let chainMeters = 60.0
 
     public func encoded() -> Data {
         let encoder = JSONEncoder()
@@ -43,7 +48,7 @@ public struct WatchFrame: Codable, Equatable, Sendable {
     /// `maneuver` identifica la maniobra durante todo el viaje, también al recalcular la ruta.
     public static func make(
         sequence: Int, maneuver: Int, progress: Progress, route: Route, streets: [[Coordinate]],
-        eta: String, metersPerUnit: Double, keepScreenOn: Bool
+        eta: String, metersPerUnit: Double, keepScreenOn: Bool, colors: MapColors
     ) -> WatchFrame {
         let reach = metersPerUnit * 130
         func draw(_ path: [Coordinate]) -> [[Int]] {
@@ -52,11 +57,14 @@ public struct WatchFrame: Codable, Equatable, Sendable {
         var frame = WatchFrame(
             q: sequence,
             o: keepScreenOn ? 1 : 0,
+            l: colors.isLight ? 1 : 0,
+            c: colors.route.hex + colors.road.hex + colors.paper.hex,
             i: maneuver,
             d: progress.next.turn.rawValue,
             m: Int(progress.distanceToNext.rounded()),
             s: name(progress.next.street),
             x: progress.next.exit,
+            t: following(progress.nextIndex, in: route)?.rawValue ?? "",
             e: eta,
             r: Int(progress.remaining.rounded()),
             p: [], w: []
@@ -78,6 +86,23 @@ public struct WatchFrame: Codable, Equatable, Sendable {
             size += cost
         }
         return frame
+    }
+
+    /// Un cruce cualquiera, para mostrar los colores sin iniciar un viaje.
+    public static func sample(_ colors: MapColors) -> WatchFrame {
+        WatchFrame(
+            q: 0, o: 0, l: colors.isLight ? 1 : 0, c: colors.route.hex + colors.road.hex + colors.paper.hex, i: 0,
+            d: Turn.right.rawValue, m: 120, s: "", x: 0, t: "", e: "", r: 0,
+            p: [[50, 100, 50, 45, 100, 38]],
+            w: [[0, 52, 50, 45, 50, 0], [20, 0, 24, 100], [80, 0, 78, 100], [0, 82, 100, 74], [0, 20, 100, 14]]
+        )
+    }
+
+    private static func following(_ index: Int, in route: Route) -> Turn? {
+        guard index + 1 < route.maneuvers.count else { return nil }
+        let next = route.maneuvers[index + 1]
+        guard next.turn != .arrive, next.along - route.maneuvers[index].along <= chainMeters else { return nil }
+        return next.turn
     }
 
     /// Hasta 28 caracteres; un emoji puede ocupar decenas de bytes y dejar sin espacio al mapa.

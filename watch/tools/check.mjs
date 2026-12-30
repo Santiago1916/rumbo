@@ -34,7 +34,7 @@ app.onInit()
 
 const send = (m) => receive(JSON.stringify(m))
 let q = 0
-const frame = (d, m, i = 0) => ({ k: 'f', q: q++, o: 1, i, d, m, s: 'Calle 1', x: 0, e: '10:50', r: 900, p: [[50, 70, 50, 0]], w: [] })
+const frame = (d, m, i = 0) => ({ k: 'f', q: q++, o: 1, l: 0, c: '2f8cff4a4f5a000000', i, d, m, s: 'Calle 1', x: 0, t: '', e: '10:50', r: 900, p: [[50, 70, 50, 0]], w: [] })
 const during = (...list) => { buzzes.length = 0; list.forEach(send); return buzzes.join() }
 send({ k: 's' })
 assert.equal(during(frame('L', 400), frame('L', 250)), '')
@@ -64,8 +64,18 @@ q = 0
 assert.equal(during(frame('L', 150, 0)), 'short', 'avisa aunque se pierda el mensaje de inicio')
 assert.equal(app.distance(1960), '2,0 km')
 receive('basura')
+send({ ...frame('L', 400, 9), l: 1, c: '112233445566ffeedd' })
+assert.deepEqual([app.route, app.road, app.paper], ['#112233', '#445566', '#ffeedd'])
+assert.equal(app.color, '#101216', 'de día, texto oscuro')
+assert.notEqual(ctx.strokeStyle, '#ffffff', 'la flecha se ve sobre fondo claro')
+send(frame('L', 400, 9))
+assert.equal(app.color, '#ffffff', 'de noche, texto claro')
 send({ ...frame('r', 300), s: '' })
 assert.equal(app.street, 'Leve a la derecha', 'una calle sin nombre muestra la maniobra')
+send({ ...frame('R', 90), t: 'L' })
+assert.equal(app.trip, 'Luego: izquierda')
+send({ ...frame('R', 400), t: 'L' })
+assert.equal(app.trip, '10:50  900 m', 'lejos del giro importa más la llegada')
 send({ ...frame('O', 300), x: 2 })
 assert.equal(app.street, 'Salida 2 Calle 1')
 
@@ -86,12 +96,13 @@ if (process.argv[3]) {
 #trip{left:97px;width:260px;top:390px;font-size:24px;color:#b4b4bc}input{width:454px}</style>
 <div id="w"><canvas id="c" width="454" height="454"></canvas><div id="dist"></div><div id="street"></div><div id="trip"></div></div>
 <label>Cuadro <span id="n"></span><br><input id="r" type="range" min="0" max="${rides.length - 1}" value="0"></label>
+<label><input id="l" type="checkbox" style="width:auto"> Mapa de día</label>
 <script>
 const rides=${JSON.stringify(rides)};
 const def=(function(P2pClient,vibrator,brightness){${body}})(null,{vibrate(){}},{setKeepScreenOn(){}});
 const {data,...methods}=def,c=document.getElementById('c');
-const app=Object.assign({count:0,frames:0,sequence:-1,maneuver:-1,alerted:0},data,methods,{$refs:{a:c,b:c}});
-const go=(i)=>{app.receive(rides[i]);for(const k of ['dist','street','trip'])document.getElementById(k).textContent=app[k];
+const app=Object.assign({count:0,frames:0,theme:null,colors:'',sequence:-1,maneuver:-1,alerted:0},data,methods,{$refs:{a:c,b:c}});
+const go=(i)=>{const m=JSON.parse(rides[i]);if(document.getElementById('l').checked){m.l=1;m.c='0b63d8b4b9c2f4f4f0'}app.receive(JSON.stringify(m));document.getElementById('street').style.color=app.ink;document.getElementById('trip').style.color=app.soft;for(const k of ['dist','street','trip'])document.getElementById(k).textContent=app[k];
 document.getElementById('dist').style.color=app.color;document.getElementById('n').textContent=i;document.getElementById('r').value=i};
 let i=0,timer=setInterval(()=>{go(i);i=(i+1)%rides.length},400);
 document.getElementById('r').oninput=(e)=>{clearInterval(timer);go(+e.target.value)};window.go=(n)=>{clearInterval(timer);go(n)};go(0)

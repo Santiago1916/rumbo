@@ -13,6 +13,14 @@ var SILENCE = 15000 // ms sin mensajes para avisar que se perdió el teléfono
 var RELEASE = 45000 // ms adicionales para dejar de mantener la pantalla encendida
 var ALERTS = [200, 50]
 
+// Colores del texto según el fondo; los del mapa los elige cada persona en el iPhone.
+var NIGHT = {
+  ink: '#ffffff', soft: '#b4b4bc', near: '#ffc700', now: '#ff6a3d'
+}
+var DAY = {
+  ink: '#101216', soft: '#4a4f5a', near: '#a34f00', now: '#c81e1e'
+}
+
 // Flechas como líneas en una caja de 60 x 60; el último tramo lleva la punta.
 var ARROWS = {
   L: [44, 56, 44, 24, 10, 24],
@@ -38,11 +46,25 @@ var NAMES = {
   D: 'Destino'
 }
 
+// Segundo giro cuando viene pegado al primero
+var THEN = {
+  L: 'izquierda',
+  R: 'derecha',
+  l: 'leve izquierda',
+  r: 'leve derecha',
+  h: 'izquierda',
+  j: 'derecha',
+  U: 'retorno',
+  O: 'rotonda'
+}
+
 export default {
   data: {
     side: 0,
     dist: 'Rumbo',
     color: '#ffffff',
+    ink: '#ffffff',
+    soft: '#b4b4bc',
     street: 'Inicia la ruta',
     trip: 'en el iPhone'
   },
@@ -51,6 +73,11 @@ export default {
     var page = this
     this.restart()
     this.awake = false
+    this.theme = NIGHT
+    this.colors = ''
+    this.route = '#2f8cff'
+    this.road = '#4a4f5a'
+    this.paper = '#000000'
     this.count = 0
     this.frames = 0
     this.last = 0
@@ -81,7 +108,7 @@ export default {
       this.count = 0
       this.restart()
       this.dist = 'Rumbo'
-      this.color = '#ffffff'
+      this.color = this.theme.ink
       this.street = 'Calculando'
       this.trip = ''
     } else if (m.k === 'f') {
@@ -104,10 +131,23 @@ export default {
     if (this.awake !== (m.o === 1)) this.keepOn(m.o === 1)
     this.alert(m)
     var dist = this.distance(m.m)
-    var color = m.m > ALERTS[0] ? '#ffffff' : m.m > ALERTS[1] ? '#ffc700' : '#ff6a3d'
+    var theme = m.l === 1 ? DAY : NIGHT
+    if (this.theme !== theme) {
+      this.theme = theme
+      this.ink = theme.ink
+      this.soft = theme.soft
+    }
+    if (m.c !== this.colors) {
+      this.colors = m.c
+      this.route = '#' + m.c.substring(0, 6)
+      this.road = '#' + m.c.substring(6, 12)
+      this.paper = '#' + m.c.substring(12, 18)
+    }
+    var color = m.m > ALERTS[0] ? theme.ink : m.m > ALERTS[1] ? theme.near : theme.now
     var street = m.s || NAMES[m.d] || ''
     if (m.d === 'O' && m.x > 0) street = 'Salida ' + m.x + ' ' + m.s
     var trip = m.e + '  ' + this.distance(m.r)
+    if (THEN[m.t] && m.m <= ALERTS[0]) trip = 'Luego: ' + THEN[m.t]
     if (this.dist !== dist) this.dist = dist
     if (this.color !== color) this.color = color
     if (this.street !== street) this.street = street
@@ -127,14 +167,15 @@ export default {
     var canvas = this.side === 0 ? this.$refs.a : this.$refs.b
     if (!canvas) return
     var c = canvas.getContext('2d')
+    var theme = this.theme
     var i
-    c.fillStyle = '#000000'
+    c.fillStyle = this.paper
     c.fillRect(0, 0, SIZE, SIZE)
-    for (i = 0; i < m.w.length; i++) this.line(c, m.w[i], UNIT, 0, 0, '#4a4f5a', 5)
-    for (i = 0; i < m.p.length; i++) this.line(c, m.p[i], UNIT, 0, 0, '#2f8cff', 12)
+    for (i = 0; i < m.w.length; i++) this.line(c, m.w[i], UNIT, 0, 0, this.road, 5)
+    for (i = 0; i < m.p.length; i++) this.line(c, m.p[i], UNIT, 0, 0, this.route, 12)
 
     // Usuario, siempre en (50, 70) y mirando hacia arriba
-    c.fillStyle = '#ffffff'
+    c.fillStyle = theme.ink
     c.beginPath()
     c.moveTo(227, 296)
     c.lineTo(245, 336)
@@ -143,10 +184,10 @@ export default {
     c.closePath()
     c.fill()
 
-    c.fillStyle = '#000000'
+    c.fillStyle = this.paper
     c.fillRect(0, 0, SIZE, TOP)
     c.fillRect(0, BOTTOM, SIZE, SIZE - BOTTOM)
-    this.arrow(c, m.d)
+    this.arrow(c, m.d, theme.ink)
   },
 
   line(c, p, scale, x, y, color, width) {
@@ -158,25 +199,25 @@ export default {
     c.stroke()
   },
 
-  arrow(c, turn) {
+  arrow(c, turn, ink) {
     var x = 112
     var y = 28
     if (turn === 'D' || turn === 'O') {
-      c.strokeStyle = '#ffffff'
+      c.strokeStyle = ink
       c.lineWidth = 8
       c.beginPath()
       c.arc(x + 30, y + 28, 18, 0, 6.28)
       c.stroke()
     }
     if (turn === 'D') {
-      c.fillStyle = '#ffffff'
+      c.fillStyle = ink
       c.beginPath()
       c.arc(x + 30, y + 28, 7, 0, 6.28)
       c.fill()
     }
     var p = ARROWS[turn]
     if (!p) return
-    this.line(c, p, 1, x, y, '#ffffff', 9)
+    this.line(c, p, 1, x, y, ink, 9)
     if (turn === 'O') return
 
     var n = p.length
@@ -187,7 +228,7 @@ export default {
     dy = dy / size
     var ex = x + p[n - 2]
     var ey = y + p[n - 1]
-    c.fillStyle = '#ffffff'
+    c.fillStyle = ink
     c.beginPath()
     c.moveTo(ex + dx * 12, ey + dy * 12)
     c.lineTo(ex - dx * 8 - dy * 15, ey - dy * 8 + dx * 15)
@@ -245,7 +286,7 @@ export default {
     if (m.a === 1 && this.active) this.buzz('long', 2)
     this.active = false
     this.dist = m.a === 1 ? 'Llegaste' : 'Fin'
-    this.color = '#ffffff'
+    this.color = this.theme.ink
     this.street = 'Recibidos ' + this.count + ' de ' + m.n
     this.trip = ''
   },

@@ -8,13 +8,20 @@ final class NavigatorTests: XCTestCase {
     private var location: FakeLocation!
     private var watch: FakeWatch!
     private var navigator: Navigator!
+    private var defaults: UserDefaults!
     private let home = Place(id: "1", name: "Casa", detail: "", coordinate: point(500, 500))
 
     override func setUp() async throws {
         maps = FakeMaps()
         location = FakeLocation()
         watch = FakeWatch()
-        navigator = Navigator(maps: maps, location: location, watch: watch, minimumInterval: 0, gpsTimeout: 0.3)
+        defaults = UserDefaults(suiteName: "RumboTests")
+        defaults.removePersistentDomain(forName: "RumboTests")
+        navigator = makeNavigator()
+    }
+
+    private func makeNavigator() -> Navigator {
+        Navigator(maps: maps, location: location, watch: watch, minimumInterval: 0, gpsTimeout: 0.3, defaults: defaults)
     }
 
     func testWholeTrip() async {
@@ -48,6 +55,24 @@ final class NavigatorTests: XCTestCase {
         navigator.close()
         await navigator.start(to: home)
         XCTAssertEqual(navigator.phase, .moving)
+    }
+
+    func testMapThemeCanChangeDuringTheTrip() async {
+        location.move(0, 0)
+        navigator.settings.theme = .day
+        await navigator.start(to: home)
+        XCTAssertEqual(navigator.frame?.l, 1)
+        navigator.settings.theme = .night
+        location.move(0, 50)
+        XCTAssertEqual(navigator.frame?.l, 0)
+    }
+
+    func testRemembersTheSettings() {
+        navigator.settings.day.route = RGB(255, 0, 0)
+        navigator.settings.zoom = .far
+        XCTAssertEqual(makeNavigator().settings, navigator.settings)
+        defaults.set(Data("dañado".utf8), forKey: "watchSettings")
+        XCTAssertEqual(makeNavigator().settings, WatchSettings())
     }
 
     func testNeedsAPosition() async {

@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class WatchSenderTests: XCTestCase {
     private func frame(_ number: Int) -> WatchFrame {
-        let json = #"{"k":"f","q":\#(number),"o":1,"i":0,"d":"L","m":1,"s":"","x":0,"e":"","r":1,"p":[],"w":[]}"#
+        let json = #"{"k":"f","q":\#(number),"o":1,"l":1,"c":"","i":0,"d":"L","m":1,"s":"","x":0,"t":"","e":"","r":1,"p":[],"w":[]}"#
         return try! JSONDecoder().decode(WatchFrame.self, from: Data(json.utf8))
     }
 
