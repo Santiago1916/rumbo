@@ -1,0 +1,91 @@
+name: Rumbo
+options:
+  deploymentTarget:
+    iOS: "16.0"
+configs:
+  Development: debug
+  Production: release
+configFiles:
+  Development: Config/Development.xcconfig
+  Production: Config/Production.xcconfig
+packages:
+  RumboCore:
+    path: ../core
+targets:
+  Rumbo:
+    type: application
+    platform: iOS
+    sources: [App]
+    postBuildScripts:
+      # Los aporta cada quien (ver docs/SETUP.md). Sin ellos la app compila y usa la vista previa.
+      - name: Copiar archivos de Huawei
+        basedOnDependencyAnalysis: false
+        script: |
+          for file in Config/Huawei.plist Vendor/WearEngineSDK.bundle; do
+            if [ -e "$PROJECT_DIR/$file" ]; then
+              cp -R "$PROJECT_DIR/$file" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+            fi
+          done
+    dependencies:
+      - package: RumboCore
+        products: [RumboCore, RumboOSM]
+    settings:
+      base:
+        PRODUCT_NAME: Rumbo
+        TARGETED_DEVICE_FAMILY: 1
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/Vendor
+        OTHER_LDFLAGS: $(inherited) -ObjC
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(RUMBO_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: es
+        RumboEnvironment: $(RUMBO_ENVIRONMENT)
+        RumboWatchPackage: $(RUMBO_WATCH_PACKAGE)
+        RumboURLScheme: $(RUMBO_URL_SCHEME)
+        RumboRoutingURL: $(RUMBO_ROUTING_URL)
+        RumboOverpassURL: $(RUMBO_OVERPASS_URL)
+        RumboSearchURL: $(RUMBO_SEARCH_URL)
+        UILaunchScreen: {}
+        UIBackgroundModes: [location]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocationWhenInUseUsageDescription: Para calcular la ruta y avisarte de cada giro en el reloj.
+        NSBluetoothAlwaysUsageDescription: Para enviar las indicaciones a tu reloj.
+        LSApplicationQueriesSchemes: [wearenginesdk, huaweihealthwearengine, huaweischeme]
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes: [$(RUMBO_URL_SCHEME)]
+  RumboTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Rumbo
+      - package: RumboCore
+        products: [RumboCore]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: org.rumbo.ios.tests
+schemes:
+  Rumbo Development:
+    build:
+      targets: {Rumbo: all, RumboTests: [test]}
+    run: {config: Development}
+    test: {config: Development, targets: [RumboTests]}
+    profile: {config: Development}
+    analyze: {config: Development}
+    archive: {config: Development}
+  Rumbo Production:
+    build:
+      targets: {Rumbo: all}
+    run: {config: Production}
+    profile: {config: Production}
+    analyze: {config: Production}
+    archive: {config: Production}

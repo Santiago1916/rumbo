@@ -1,0 +1,12 @@
+#include "Shared.xcconfig"
+
+RUMBO_ENVIRONMENT = development
+RUMBO_DISPLAY_NAME = Rumbo Dev
+RUMBO_WATCH_PACKAGE = org.rumbo.watch.dev
+RUMBO_URL_SCHEME = rumbowearenginedev
+PRODUCT_BUNDLE_IDENTIFIER = org.rumbo.ios.dev
+
+// $() evita que xcconfig lea // como comentario
+RUMBO_ROUTING_URL = https:/$()/routing.openstreetmap.de
+RUMBO_OVERPASS_URL = https:/$()/overpass-api.de/api/interpreter
+RUMBO_SEARCH_URL = https:/$()/photon.komoot.io/api/

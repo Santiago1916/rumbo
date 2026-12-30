@@ -1,0 +1,5 @@
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// Tu equipo de firma va en Local.xcconfig (no se publica): DEVELOPMENT_TEAM = XXXXXXXXXX
+#include? "Local.xcconfig"

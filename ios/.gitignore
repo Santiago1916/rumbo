@@ -1,0 +1,7 @@
+Config/Huawei.plist
+Config/Local.xcconfig
+Vendor/*
+!Vendor/.gitkeep
+*.xcodeproj
+App/Info.plist
+build/
