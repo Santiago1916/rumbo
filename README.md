@@ -9,7 +9,35 @@ y vibra a 200 m y 50 m de cada giro.
 
 > **Prototipo.** Todavía no se ha probado en un reloj real. El primer objetivo es el Huawei Watch GT 6 Pro.
 
-Descarga [docs/preview.html](docs/preview.html) y ábrelo para ver la pantalla del reloj en un viaje por Cali.
+## Así se ve
+
+Simulaciones con rutas reales de Cali. La imagen la dibuja el mismo código que corre en el reloj.
+
+| De día | De noche | Con tus colores |
+|:---:|:---:|:---:|
+| ![Con el mapa claro, el reloj muestra la distancia al giro y vibra al acercarse](docs/media/giro-dia.gif) | ![El mismo recorrido con el mapa oscuro](docs/media/giro-noche.gif) | ![El mismo recorrido con ruta rosada y fondo morado](docs/media/giro-colores.gif) |
+| **Recalcula si te pasas** | **Anuncia giros seguidos** | **Avisa al llegar** |
+| ![El conductor omite un giro y el reloj muestra una ruta nueva](docs/media/desvio.gif) | ![El reloj anuncia un giro y el que viene justo después](docs/media/giros-seguidos.gif) | ![El reloj muestra el destino y vibra al llegar](docs/media/llegada.gif) |
+
+El borde amarillo indica que el reloj vibra. El mapa cambia solo entre día y noche según el sol.
+En **Personalizar**, en el iPhone, eliges los colores, el zoom y si la pantalla queda encendida.
+
+Para ver el viaje completo, descarga
+[docs/preview.html](docs/preview.html) y ábrelo en tu navegador.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    osm[OpenStreetMap] -- ruta y calles --> phone[iPhone]
+    gps[GPS] -- posición --> phone
+    phone -- "maniobra y mapa, cada 2 s" --> watch[Reloj Huawei]
+    watch -- vibra y dibuja --> you[Tú]
+```
+
+1. Eliges el destino en el iPhone y guardas el teléfono.
+2. El iPhone calcula la ruta, sigue tu posición y recalcula si te desvías.
+3. El reloj recibe cada cuadro por Bluetooth, sin internet propio.
 
 ## Empezar
 

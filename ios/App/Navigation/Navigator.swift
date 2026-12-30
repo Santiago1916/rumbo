@@ -13,7 +13,9 @@ final class Navigator: ObservableObject {
     @Published private(set) var message: String?
     @Published var mode = TravelMode.car
     @Published var simulate = false
-    @Published var keepScreenOn = true
+    @Published var settings: WatchSettings {
+        didSet { defaults.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey) }
+    }
 
     let watch: WatchLink
     let sender: WatchSender
@@ -22,6 +24,7 @@ final class Navigator: ObservableObject {
     private let location: LocationSource
     private let minimumInterval: TimeInterval
     private let gpsTimeout: TimeInterval
+    private let defaults: UserDefaults
 
     private var here: Fix?
     private var denied = false
@@ -46,17 +49,22 @@ final class Navigator: ObservableObject {
     private static let streetMargin = 1500.0
     private static let rerouteInterval: TimeInterval = 10
 
+    private static let settingsKey = "watchSettings"
     private static let deniedMessage = "Activa la ubicación en Ajustes para usar Rumbo"
 
     init(
         maps: MapProvider, location: LocationSource, watch: WatchLink,
-        minimumInterval: TimeInterval = 1.5, gpsTimeout: TimeInterval = 10
+        minimumInterval: TimeInterval = 1.5, gpsTimeout: TimeInterval = 10,
+        defaults: UserDefaults = .standard
     ) {
         self.maps = maps
         self.location = location
         self.watch = watch
         self.minimumInterval = minimumInterval
         self.gpsTimeout = gpsTimeout
+        self.defaults = defaults
+        settings = defaults.data(forKey: Self.settingsKey)
+            .flatMap { try? JSONDecoder().decode(WatchSettings.self, from: $0) } ?? WatchSettings()
         sender = WatchSender(link: watch)
         watch.onStatus = { [weak self] in self?.watchStatus = $0 }
         location.onFix = { [weak self] in self?.received($0) }
@@ -201,7 +209,8 @@ final class Navigator: ObservableObject {
         let next = WatchFrame.make(
             sequence: sequence, maneuver: maneuverBase + progress.nextIndex, progress: progress,
             route: current.route, streets: streets, eta: Self.clock(Date().addingTimeInterval(progress.secondsLeft)),
-            metersPerUnit: tripMode.metersPerUnit, keepScreenOn: keepScreenOn
+            metersPerUnit: tripMode.metersPerUnit * settings.zoom.factor,
+            keepScreenOn: settings.keepScreenOn, colors: settings.colors(at: Date(), fix.coordinate)
         )
         sequence += 1
         frame = next

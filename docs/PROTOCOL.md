@@ -15,11 +15,14 @@ Un reloj de otra marca solo necesita recibir estos tres mensajes.
 |---|---|
 | `q` | Número de secuencia; vuelve a 0 en cada viaje |
 | `o` | 1 = mantener la pantalla encendida |
+| `l` | 1 = fondo claro, así que el texto va oscuro; 0 = al revés |
+| `c` | Colores del mapa, 6 dígitos hexadecimales cada uno: ruta, calles y fondo |
 | `i` | Número de la maniobra en el viaje. No se repite al recalcular la ruta |
 | `d` | Maniobra: `L` `R` giro, `l` `r` leve, `h` `j` cerrado (izquierda, derecha), `U` retorno, `O` rotonda, `D` destino |
 | `m` | Metros hasta la maniobra |
 | `s` | Calle o destino, hasta 28 caracteres; vacío si la calle no tiene nombre |
 | `x` | Salida de la rotonda, 0 si no aplica |
+| `t` | Maniobra siguiente si está a 60 m o menos de esta; vacío si no |
 | `e` | Hora de llegada, en 24 horas |
 | `r` | Metros restantes |
 | `p` | Líneas de la ruta |

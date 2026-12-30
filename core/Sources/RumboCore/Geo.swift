@@ -42,6 +42,14 @@ public enum Geo {
         return degrees < 0 ? degrees + 360 : degrees
     }
 
+    public static func move(_ c: Coordinate, course: Double, meters: Double) -> Coordinate {
+        let angle = course * .pi / 180
+        return Coordinate(
+            lat: c.lat + cos(angle) * meters / metersPerDegree,
+            lon: c.lon + sin(angle) * meters / (metersPerDegree * cos(c.lat * .pi / 180))
+        )
+    }
+
     /// Punto del segmento a–b más cercano a `p`: fracción recorrida (0–1) y distancia.
     static func nearest(to p: Point, from a: Point, _ b: Point) -> (t: Double, distance: Double) {
         let dx = b.x - a.x, dy = b.y - a.y

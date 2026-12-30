@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var navigator: Navigator
     @State private var query = ""
+    @State private var showsSettings = false
     let allowsSimulation: Bool
 
     var body: some View {
@@ -16,6 +17,10 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Rumbo")
+            .toolbar {
+                Button { showsSettings = true } label: { Label("Personalizar", systemImage: "paintpalette") }
+            }
+            .sheet(isPresented: $showsSettings) { SettingsView().environmentObject(navigator) }
         }
         .onAppear { navigator.appear() }
     }
@@ -52,7 +57,7 @@ struct ContentView: View {
             }
             Section("Reloj") {
                 Button(navigator.watchStatus) { navigator.watch.connect() }
-                Toggle("Mantener su pantalla encendida", isOn: $navigator.keepScreenOn)
+                Button("Personalizar el mapa") { showsSettings = true }
                 if allowsSimulation {
                     Toggle("Simular el recorrido", isOn: $navigator.simulate)
                 }
@@ -97,6 +102,12 @@ private struct TripView: View {
 struct WatchPreview: View {
     let frame: WatchFrame
 
+    /// 0 ruta, 1 calles, 2 fondo.
+    private func color(_ index: Int) -> Color {
+        let value = Int(frame.c.dropFirst(index * 6).prefix(6), radix: 16) ?? 0
+        return Color(RGB(UInt8(value >> 16 & 255), UInt8(value >> 8 & 255), UInt8(value & 255)))
+    }
+
     var body: some View {
         Canvas { context, size in
             let unit = size.width / 100
@@ -108,13 +119,13 @@ struct WatchPreview: View {
                     }
                 }
             }
-            for line in frame.w { context.stroke(path(line), with: .color(.gray.opacity(0.6)), lineWidth: 3) }
-            for line in frame.p { context.stroke(path(line), with: .color(.blue), lineWidth: 7) }
+            for line in frame.w { context.stroke(path(line), with: .color(color(1)), lineWidth: 3) }
+            for line in frame.p { context.stroke(path(line), with: .color(color(0)), lineWidth: 7) }
             let user = CGRect(x: 47 * unit, y: 67 * unit, width: 6 * unit, height: 6 * unit)
-            context.fill(Path(ellipseIn: user), with: .color(.white))
+            context.fill(Path(ellipseIn: user), with: .color(frame.l == 1 ? .black : .white))
         }
         .frame(width: 260, height: 260)
-        .background(.black)
+        .background(color(2))
         .clipShape(Circle())
         .accessibilityLabel("Vista previa del reloj")
     }

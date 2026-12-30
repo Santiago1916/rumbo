@@ -137,7 +137,7 @@ final class WatchFrameTests: XCTestCase {
         var tracker = RouteTracker(route: route)
         return WatchFrame.make(
             sequence: 99_999, maneuver: 0, progress: tracker.update(position), route: route,
-            streets: streets, eta: "10:50", metersPerUnit: 5, keepScreenOn: true
+            streets: streets, eta: "10:50", metersPerUnit: 5, keepScreenOn: true, colors: .day
         )
     }
 
@@ -171,6 +171,26 @@ final class WatchFrameTests: XCTestCase {
         XCTAssertEqual(frame.w.first, [0, 68, 100, 68])
     }
 
+    func testCloseTurnsAreAnnouncedTogether() throws {
+        let route = try Route(
+            points: [at(0, 0), at(0, 200), at(20, 200), at(20, 500)], along: [0, 200, 220, 520],
+            maneuvers: [
+                Maneuver(turn: .right, street: "A", exit: 0, along: 200), Maneuver(turn: .left, street: "B", exit: 0, along: 220),
+                Maneuver(turn: .arrive, street: "Casa", exit: 0, along: 520),
+            ],
+            duration: 50
+        )
+        var tracker = RouteTracker(route: route)
+        func following(_ x: Double, _ y: Double) -> String {
+            WatchFrame.make(
+                sequence: 0, maneuver: 0, progress: tracker.update(at(x, y)), route: route, streets: [],
+                eta: "10:50", metersPerUnit: 5, keepScreenOn: true, colors: .day
+            ).t
+        }
+        XCTAssertEqual(following(0, 100), "L")
+        XCTAssertEqual(following(10, 200), "", "el destino está lejos del último giro")
+    }
+
     func testHugeNamesLeaveRoomForTheMap() throws {
         let route = try Route(
             points: [at(0, 0), at(0, 500)], along: [0, 500],
@@ -179,7 +199,7 @@ final class WatchFrameTests: XCTestCase {
         var tracker = RouteTracker(route: route)
         let frame = WatchFrame.make(
             sequence: 0, maneuver: 0, progress: tracker.update(at(0, 100)), route: route, streets: [],
-            eta: "10:50", metersPerUnit: 5, keepScreenOn: false
+            eta: "10:50", metersPerUnit: 5, keepScreenOn: false, colors: .day
         )
         XCTAssertLessThanOrEqual(frame.s.utf8.count, 80)
         XCTAssertFalse(frame.p.isEmpty)
@@ -195,5 +215,55 @@ final class WatchFrameTests: XCTestCase {
         XCTAssertEqual(
             String(decoding: WatchSignal.end(arrived: false, frames: 7).encoded(), as: UTF8.self), #"{"k":"x","a":0,"n":7}"#
         )
+    }
+}
+
+final class MapThemeTests: XCTestCase {
+    private func isLight(_ time: String, _ place: Coordinate) -> Bool {
+        MapTheme.automatic.isLight(at: ISO8601DateFormatter().date(from: time)!, place)
+    }
+
+    func testFollowsTheSunInCali() {
+        // El 30 de diciembre amanece cerca de las 6:15 y anochece cerca de las 18:10.
+        let cali = Coordinate(lat: 3.43, lon: -76.54)
+        XCTAssertFalse(isLight("2026-12-30T05:50:00-05:00", cali))
+        XCTAssertTrue(isLight("2026-12-30T06:40:00-05:00", cali))
+        XCTAssertTrue(isLight("2026-12-30T17:45:00-05:00", cali))
+        XCTAssertFalse(isLight("2026-12-30T18:35:00-05:00", cali))
+    }
+
+    func testWorksFarFromTheEquator() {
+        let oslo = Coordinate(lat: 59.91, lon: 10.75)
+        XCTAssertTrue(isLight("2026-06-21T22:00:00+02:00", oslo))
+        XCTAssertFalse(isLight("2026-12-21T16:00:00+01:00", oslo))
+    }
+
+    func testCanBeFixed() {
+        let place = Coordinate(lat: 0, lon: 0)
+        XCTAssertNotEqual(MapTheme.day.isLight(at: Date(), place), MapTheme.night.isLight(at: Date(), place))
+    }
+}
+
+final class MapColorsTests: XCTestCase {
+    func testTextFollowsTheBackground() {
+        XCTAssertTrue(MapColors.day.isLight)
+        XCTAssertFalse(MapColors.night.isLight)
+        var dark = MapColors.day
+        dark.paper = RGB(20, 40, 80)
+        XCTAssertFalse(dark.isLight)
+    }
+
+    func testWarnsWhenTheRouteDisappears() {
+        XCTAssertTrue(MapColors.day.isRouteVisible)
+        XCTAssertTrue(MapColors.night.isRouteVisible)
+        var colors = MapColors.night
+        colors.route = RGB(10, 10, 10)
+        XCTAssertFalse(colors.isRouteVisible)
+        colors.route = colors.road
+        XCTAssertFalse(colors.isRouteVisible)
+    }
+
+    func testColorsTravelAsHexadecimal() {
+        XCTAssertEqual(WatchFrame.sample(.night).c, "2f8cff4a4f5a000000")
     }
 }
