@@ -52,6 +52,7 @@ final class FakeLocation: LocationSource {
 
 final class FakeMaps: MapProvider, @unchecked Sendable {
     var fails = false
+    var streetsFail = false
     private let lock = NSLock()
     private var requests = 0
     var routeRequests: Int { lock.withLock { requests } }
@@ -76,7 +77,10 @@ final class FakeMaps: MapProvider, @unchecked Sendable {
         )
     }
 
-    func streets(along path: [Coordinate]) async throws -> [[Coordinate]] { [] }
+    func streets(along path: [Coordinate]) async throws -> [[Coordinate]] {
+        if streetsFail { throw URLError(.cannotConnectToHost) }
+        return [[point(-100, 100), point(100, 100)]]
+    }
 }
 
 func point(_ x: Double, _ y: Double) -> Coordinate {

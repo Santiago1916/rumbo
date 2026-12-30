@@ -67,12 +67,15 @@ Más detalle: [arquitectura](docs/ARCHITECTURE.md) · [protocolo](docs/PROTOCOL.
 
 ## Límites actuales
 
-- Usa servidores comunitarios que reciben origen, destino y búsquedas. Sirven para desarrollar, no para publicar.
+- Las rutas y búsquedas usan servidores comunitarios, que reciben origen, destino y texto buscado. Sirven para desarrollar,
+  no para publicar.
+- Las calles vienen de [OpenFreeMap](https://openfreemap.org), gratuito y sin garantía de servicio. Si falla, se usa Overpass.
 - "Auto o moto" usa rutas de auto. No hay voz, tráfico ni modo sin conexión.
 
 ## Créditos
 
-Datos © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), bajo ODbL.
+[OpenFreeMap](https://openfreemap.org) [© OpenMapTiles](https://www.openmaptiles.org/) Datos de
+[OpenStreetMap](https://www.openstreetmap.org/copyright), bajo ODbL.
 `watch/…/wearengine.js` es de Huawei, bajo Apache-2.0. Las notas de
 [Arahin](https://github.com/rikurunico/arahin) y
 [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios) orientaron la app del reloj.

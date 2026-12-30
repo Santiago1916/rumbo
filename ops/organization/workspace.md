@@ -22,7 +22,7 @@ Las credenciales que cada integración necesita se nombran acá o en una acción
 quién las carga y dónde: `check` avisa cuando el proyecto declara una variable que no aparece en
 ninguno de los dos, porque una credencial sin dueño no rompe nada hasta el día del despliegue.
 
-Los servidores comunitarios de OpenStreetMap (FOSSGIS, Overpass y Photon) son de terceros: solo consultas de desarrollo,
+Los servidores comunitarios de OpenStreetMap (FOSSGIS, OpenFreeMap, Overpass y Photon) son de terceros: solo consultas de desarrollo,
 sin carga ni pruebas automáticas en CI.
 
 ### Credenciales

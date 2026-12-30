@@ -32,5 +32,6 @@ public protocol MapProvider: Sendable {
     func places(matching text: String, near: Coordinate?) async throws -> [Place]
     /// `course` es el rumbo actual, para no proponer una ruta que empiece dando la vuelta.
     func route(from: Coordinate, course: Double?, to: Coordinate, mode: TravelMode, destination: String) async throws -> Route
+    /// Calles alrededor de un tramo de la ruta.
     func streets(along path: [Coordinate]) async throws -> [[Coordinate]]
 }

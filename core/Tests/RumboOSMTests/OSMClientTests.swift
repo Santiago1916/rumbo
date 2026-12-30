@@ -7,6 +7,8 @@ private final class StubProtocol: URLProtocol {
     static var status = 200
     static var body = ""
     static var lastURL: URL?
+    /// Cuadro vectorial; nil = el servidor de cuadros no responde.
+    static var tile: Data?
     /// Responde 400 si la petición trae rumbo, como OSRM cuando ninguna calle coincide.
     static var rejectsBearings = false
 
@@ -17,10 +19,36 @@ private final class StubProtocol: URLProtocol {
     override func startLoading() {
         Self.lastURL = request.url
         let rejected = Self.rejectsBearings && request.url?.query?.contains("bearings") == true
-        let response = HTTPURLResponse(url: request.url!, statusCode: rejected ? 400 : Self.status, httpVersion: nil, headerFields: nil)!
+        var body = Data(Self.body.utf8), status = Self.status
+        if request.url?.host == "tiles.openfreemap.org" {
+            status = Self.tile == nil ? 503 : 200
+            body = request.url?.pathExtension == "pbf"
+                ? Self.tile ?? Data() : Data(#"{"tiles":["https://tiles.openfreemap.org/p/{z}/{x}/{y}.pbf"]}"#.utf8)
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: rejected ? 400 : status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.body.utf8))
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// Escribe un cuadro con una línea horizontal por cada clase de calle.
+private enum TileBuilder {
+    static func layer(classes: [String]) -> Data {
+        var layer = field(1, Data("transportation".utf8)) + field(3, Data("class".utf8))
+        for (index, name) in classes.enumerated() {
+            // Mover a (0, 2048) y trazar 4096 a la derecha; 2 × valor por el zigzag.
+            let geometry = [9, 0, 4096, 10, 8192, 0].map(varint).reduce(Data(), +)
+            layer += field(2, field(2, varint(0) + varint(index)) + varint(3 << 3) + varint(2) + field(4, geometry))
+            layer += field(4, field(1, Data(name.utf8)))
+        }
+        return field(3, layer + varint(5 << 3) + varint(4096))
+    }
+
+    private static func field(_ number: Int, _ data: Data) -> Data { varint(number << 3 | 2) + varint(data.count) + data }
+
+    private static func varint(_ value: Int) -> Data {
+        value < 128 ? Data([UInt8(value)]) : Data([UInt8(value & 127 | 128)]) + varint(value >> 7)
     }
 }
 
@@ -100,7 +128,33 @@ final class OSMClientTests: XCTestCase {
         XCTAssertEqual(StubProtocol.lastURL?.query?.contains("lat=3.43&lon=-76.54"), true)
     }
 
-    func testStreets() async throws {
+    func testStreetsComeFromTiles() async throws {
+        // Dos calles y una acera que cruzan el cuadro de lado a lado, por el centro.
+        StubProtocol.tile = TileBuilder.layer(classes: ["minor", "primary", "path"])
+        defer { StubProtocol.tile = nil }
+        let tile = VectorTile.ID(origin, zoom: 14)
+        let center = tile.coordinate(0.5, 0.5)
+        let streets = try await client(body: "").streets(along: [center, Geo.move(center, course: 90, meters: 10)])
+        XCTAssertEqual(streets.count, 2, "las aceras no se dibujan")
+        XCTAssertEqual(streets[0][0].lat, center.lat, accuracy: 1e-6)
+        XCTAssertEqual(streets[0][0].lon, tile.coordinate(0, 0).lon, accuracy: 1e-6)
+        let far = Geo.move(center, course: 0, meters: 900)
+        let none = try await client(body: "").streets(along: [far, Geo.move(far, course: 90, meters: 10)])
+        XCTAssertTrue(none.isEmpty)
+    }
+
+    func testCorruptTilesDoNotCrash() {
+        let good = TileBuilder.layer(classes: ["minor"])
+        let id = VectorTile.ID(zoom: 14, x: 0, y: 0)
+        for length in 1..<good.count { _ = try? VectorTile.streets(in: good.prefix(length), tile: id) }
+        for index in good.indices {
+            var bad = good
+            bad[index] = 0xFF
+            _ = try? VectorTile.streets(in: bad, tile: id)
+        }
+    }
+
+    func testStreetsFallBackToOverpass() async throws {
         let body = #"{"elements":[{"geometry":[{"lat":1,"lon":2},{"lat":3,"lon":4}]},{}]}"#
         let streets = try await client(body: body).streets(along: [origin, origin])
         XCTAssertEqual(streets, [[Coordinate(lat: 1, lon: 2), Coordinate(lat: 3, lon: 4)]])

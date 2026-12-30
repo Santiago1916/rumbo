@@ -7,18 +7,23 @@ public enum ServiceError: Error, Equatable {
 
 public struct OSMEndpoints: Equatable, Sendable {
     public var routing: URL
+    /// TileJSON de cuadros vectoriales con el esquema OpenMapTiles.
+    public var tiles: URL
+    /// Respaldo de `tiles`.
     public var overpass: URL
     public var search: URL
 
-    public init(routing: URL, overpass: URL, search: URL) {
+    public init(routing: URL, tiles: URL, overpass: URL, search: URL) {
         self.routing = routing
+        self.tiles = tiles
         self.overpass = overpass
         self.search = search
     }
 
-    /// Servidores públicos y gratuitos: sirven para desarrollar, no para publicar la app.
+    /// Servidores públicos y gratuitos. Solo los cuadros (OpenFreeMap) admiten el tráfico de una app publicada.
     public static let community = OSMEndpoints(
         routing: URL(string: "https://routing.openstreetmap.de")!,
+        tiles: URL(string: "https://tiles.openfreemap.org/planet")!,
         overpass: URL(string: "https://overpass-api.de/api/interpreter")!,
         search: URL(string: "https://photon.komoot.io/api/")!
     )
@@ -97,8 +102,63 @@ public struct OSMClient: MapProvider {
         }
     }
 
-    /// Calles a menos de 200 m de un tramo de la ruta.
     public func streets(along path: [Coordinate]) async throws -> [[Coordinate]] {
+        do {
+            return try await tileStreets(along: path)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return try await overpassStreets(along: path)
+        }
+    }
+
+    private func tileStreets(along path: [Coordinate]) async throws -> [[Coordinate]] {
+        struct Index: Decodable { let tiles: [String] }
+        let index = try JSONDecoder().decode(Index.self, from: try await fetch(URLRequest(url: endpoints.tiles)))
+        guard let template = index.tiles.first else { throw RouteError.noRoute }
+
+        let samples = Self.sample(path, every: 100)
+        var tiles = Set<VectorTile.ID>()
+        for point in samples {
+            // También los cuadros vecinos, cuando la ruta pasa cerca de un borde.
+            for course in [45.0, 135, 225, 315] {
+                tiles.insert(VectorTile.ID(Geo.move(point, course: course, meters: Self.visibleMeters), zoom: 14))
+            }
+        }
+        return try await withThrowingTaskGroup(of: [[Coordinate]].self) { group in
+            for tile in tiles {
+                let address = template.replacingOccurrences(of: "{z}", with: "\(tile.zoom)")
+                    .replacingOccurrences(of: "{x}", with: "\(tile.x)").replacingOccurrences(of: "{y}", with: "\(tile.y)")
+                guard let url = URL(string: address) else { throw URLError(.badURL) }
+                group.addTask {
+                    try VectorTile.streets(in: try await fetch(URLRequest(url: url)), tile: tile)
+                        .filter { Self.isNear($0, samples) }
+                }
+            }
+            return try await group.reduce(into: []) { $0 += $1 }
+        }
+    }
+
+    /// Lo más lejos que alcanza a verse a cada lado de la ruta.
+    private static let visibleMeters = 400.0
+
+    private static func sample(_ path: [Coordinate], every meters: Double) -> [Coordinate] {
+        zip(path, path.dropFirst()).flatMap { a, b -> [Coordinate] in
+            let pieces = max(1, Int(Geo.distance(a, b) / meters))
+            return (0..<pieces).map { Geo.interpolate(a, b, Double($0) / Double(pieces)) }
+        } + path.suffix(1)
+    }
+
+    private static func isNear(_ street: [Coordinate], _ samples: [Coordinate]) -> Bool {
+        samples.contains { sample in
+            let points = street.map { Geo.offset(from: sample, to: $0) }
+            return zip(points, points.dropFirst()).contains {
+                Geo.nearest(to: Point(x: 0, y: 0), from: $0, $1).distance <= visibleMeters
+            }
+        }
+    }
+
+    private func overpassStreets(along path: [Coordinate]) async throws -> [[Coordinate]] {
         struct Response: Decodable {
             struct Node: Decodable { let lat: Double, lon: Double }
             struct Way: Decodable { let geometry: [Node]? }
