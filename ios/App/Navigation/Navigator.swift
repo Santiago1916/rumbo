@@ -11,6 +11,7 @@ final class Navigator: ObservableObject {
     @Published private(set) var places: [Place] = []
     @Published private(set) var watchStatus = "Reloj sin conectar"
     @Published private(set) var message: String?
+    @Published private(set) var streetsMissing = false
     @Published var mode = TravelMode.car
     @Published var simulate = false
     @Published var settings: WatchSettings {
@@ -40,6 +41,8 @@ final class Navigator: ObservableObject {
 
     private var streets: [[Coordinate]] = []
     private var streetsUntil = 0.0
+    /// Cuántas de `streets` son del último tramo.
+    private var lastChunk = 0
     private var streetsTask: Task<Void, Never>?
     private var rerouteTask: Task<Void, Never>?
     private var lastReroute = Date.distantPast
@@ -194,6 +197,7 @@ final class Navigator: ObservableObject {
         maneuverBase += tracker?.route.maneuvers.count ?? 0
         tracker = RouteTracker(route: route)
         streets = []
+        lastChunk = 0
         streetsUntil = 0
         streetsTask?.cancel()
         streetsTask = nil
@@ -254,13 +258,18 @@ final class Navigator: ObservableObject {
         let end = min(start + Self.streetChunk, route.length)
         streetsTask = Task { [weak self, maps] in
             let found = try? await maps.streets(along: route.slice(from: start, to: end))
+            if !Task.isCancelled { self?.streetsMissing = found == nil }
             // Tras un fallo, espera antes de volver a pedir.
             if found == nil { try? await Task.sleep(nanoseconds: 15_000_000_000) }
             guard let self, !Task.isCancelled else { return }
             self.streetsTask = nil
-            guard let found else { return }
+            guard let found else {
+                self.loadStreets()
+                return
+            }
             // Solo el tramo anterior y el nuevo: el resto quedó atrás.
-            self.streets = self.streets.suffix(1500) + found
+            self.streets = self.streets.suffix(self.lastChunk) + found
+            self.lastChunk = found.count
             self.streetsUntil = end
         }
     }

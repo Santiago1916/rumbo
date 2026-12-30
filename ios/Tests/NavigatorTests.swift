@@ -75,6 +75,26 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(makeNavigator().settings, WatchSettings())
     }
 
+    func testShowsNearbyStreets() async {
+        location.move(0, 0)
+        await navigator.start(to: home)
+        let drawn = await eventually {
+            self.location.move(0, 10)
+            return self.navigator.frame?.w.isEmpty == false
+        }
+        XCTAssertTrue(drawn)
+        XCTAssertFalse(navigator.streetsMissing)
+    }
+
+    func testSaysWhenStreetsAreMissing() async {
+        maps.streetsFail = true
+        location.move(0, 0)
+        await navigator.start(to: home)
+        let warned = await eventually { self.navigator.streetsMissing }
+        XCTAssertTrue(warned)
+        XCTAssertEqual(navigator.phase, .moving, "la guía continúa sin calles")
+    }
+
     func testNeedsAPosition() async {
         await navigator.start(to: home)
         XCTAssertEqual(navigator.phase, .idle)
@@ -156,6 +176,6 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(environment.name, .development)
         XCTAssertEqual(environment.phonePackage, "org.rumbo.ios.dev")
         XCTAssertEqual(environment.watchPackage, "org.rumbo.watch.dev")
-        XCTAssertEqual(environment.endpoints.routing.scheme, "https")
+        XCTAssertEqual(environment.endpoints, .community)
     }
 }

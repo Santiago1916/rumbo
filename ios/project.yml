@@ -48,6 +48,7 @@ targets:
         RumboWatchPackage: $(RUMBO_WATCH_PACKAGE)
         RumboURLScheme: $(RUMBO_URL_SCHEME)
         RumboRoutingURL: $(RUMBO_ROUTING_URL)
+        RumboTilesURL: $(RUMBO_TILES_URL)
         RumboOverpassURL: $(RUMBO_OVERPASS_URL)
         RumboSearchURL: $(RUMBO_SEARCH_URL)
         UILaunchScreen: {}

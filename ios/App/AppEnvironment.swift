@@ -30,7 +30,8 @@ struct AppEnvironment {
             watchPackage: value("RumboWatchPackage"),
             urlScheme: value("RumboURLScheme"),
             endpoints: OSMEndpoints(
-                routing: url("RumboRoutingURL"), overpass: url("RumboOverpassURL"), search: url("RumboSearchURL")
+                routing: url("RumboRoutingURL"), tiles: url("RumboTilesURL"),
+                overpass: url("RumboOverpassURL"), search: url("RumboSearchURL")
             )
         )
     }

@@ -6,7 +6,8 @@ RUMBO_WATCH_PACKAGE = org.rumbo.watch
 RUMBO_URL_SCHEME = rumbowearengine
 PRODUCT_BUNDLE_IDENTIFIER = org.rumbo.ios
 
-// Pendiente antes de publicar: servidores propios. Los comunitarios no admiten tráfico de una app publicada.
+// Pendiente antes de publicar: servidores propios de rutas y búsqueda. Solo OpenFreeMap (TILES) admite apps publicadas.
 RUMBO_ROUTING_URL = https:/$()/routing.openstreetmap.de
+RUMBO_TILES_URL = https:/$()/tiles.openfreemap.org/planet
 RUMBO_OVERPASS_URL = https:/$()/overpass-api.de/api/interpreter
 RUMBO_SEARCH_URL = https:/$()/photon.komoot.io/api/
