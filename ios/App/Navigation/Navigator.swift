@@ -77,6 +77,11 @@ final class Navigator: ObservableObject {
         }
     }
 
+    /// Destino del viaje cuando el tráfico puede cambiar la hora de llegada: en auto y en marcha.
+    var trafficDestination: Coordinate? {
+        phase == .moving && tripMode == .car ? destination?.coordinate : nil
+    }
+
     func appear() {
         location.start()
         watch.connect()
