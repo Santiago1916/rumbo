@@ -38,4 +38,5 @@ Una persona con un Huawei Watch GT 6 Pro y un iPhone completa un viaje mirando s
 
 - Instalar la app desde un iPhone no está confirmado en este modelo: `ops/planning/human/instalar-en-reloj.md`.
 - La aprobación de Wear Engine: `ops/planning/human/cuenta-huawei.md`.
-- El canvas del reloj puede agotar la memoria [supuesto: se evita renovándolo cada 20 cuadros].
+- El canvas del reloj agota la memoria: a otra app, unos miles de trazos le [reiniciaron un GT 6](https://github.com/ahmetkurtbm/pomodoro-odak).
+  Rumbo guarda 160 como máximo y lo renueva cada 20 cuadros [supuesto: al renovarlo, el GT 6 Pro libera la memoria].

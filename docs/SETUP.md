@@ -30,4 +30,12 @@ Git ignora esos archivos. No los publiques.
 3. Compila e instala el paquete. DevEco Assistant, la herramienta oficial, es solo para Android. Desde iPhone existe
    HuaSideload, que no confirma la instalación de apps en el GT 6 Pro.
 
+| Si la instalación falla con | Revisa |
+|---|---|
+| `40. Invalid configuration file format` | Que `compatibleSdkVersion` siga en `5.1.0(18)` y los íconos midan 104 × 104 y 92 × 92 |
+| `34. Internal error` | Que no haya expresiones regulares en el JS |
+
+Otras apps ya resolvieron estos errores en un [GT 6](https://github.com/ahmetkurtbm/pomodoro-odak) y en un
+[Watch Fit 4](https://github.com/rikurunico/arahin). `make watch-test` revisa los íconos y las expresiones regulares.
+
 Antes de subir cambios, vuelve a dejar el reloj en development.
