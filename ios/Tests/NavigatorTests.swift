@@ -206,4 +206,13 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(environment.watchPackage, "org.rumbo.watch.dev")
         XCTAssertEqual(environment.endpoints, .community)
     }
+
+    func testHuaweiHealthCanReturnToTheApp() throws {
+        let callback = AppEnvironment.current().authCallback
+        XCTAssertEqual(callback.absoluteString, "rumbowearenginedev://wearengine/callback", "la registrada en Huawei Developers")
+
+        let types = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
+        let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        XCTAssertTrue(schemes.contains(try XCTUnwrap(callback.scheme)), "iOS solo abre los esquemas que declara la app")
+    }
 }

@@ -8,7 +8,8 @@ Estos pasos son para *development*. Para *production* usa los identificadores de
 1. Crea y verifica una cuenta en [Huawei Developers](https://developer.huawei.com).
 2. En AppGallery Connect registra la app iOS `org.rumbo.ios.dev` y solicita
    [Wear Engine](https://developer.huawei.com/consumer/en/doc/connectivity-guides/applying-wearengine-ios-0000001935664117)
-   con el permiso *Basic device information* y el esquema `rumbowearenginedev`. La aprobación tarda de 1 a 2 semanas.
+   con el permiso *Basic device information* y la dirección de retorno `rumbowearenginedev://wearengine/callback`
+   (en *production*, `rumbowearengine://wearengine/callback`). La aprobación tarda de 1 a 2 semanas.
 
 Si un identificador ya está tomado, cámbialo en `ios/Config/*.xcconfig` y `watch/environments/*.json`.
 
