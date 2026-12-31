@@ -1,16 +1,16 @@
-/* Medidas de diseño: la pantalla mide 454 de ancho */
+/* Medidas de diseño: la pantalla mide 454 de ancho y el reloj las escala a la suya */
 .page {
-  width: 454px;
-  height: 454px;
+  width: 100%;
+  height: 100%;
   background-color: #000000;
 }
 .map {
-  width: 454px;
-  height: 454px;
+  width: 100%;
+  height: 100%;
 }
 .over {
-  width: 454px;
-  height: 454px;
+  width: 100%;
+  height: 100%;
   flex-direction: column;
   align-items: center;
 }

@@ -21,6 +21,7 @@ PAGE = """<!doctype html><meta charset="utf-8"><style>
 body{margin:0;background:#fff;font-family:-apple-system,sans-serif;width:%(page)dpx;display:flex;flex-wrap:wrap}
 .cell{position:relative;width:520px;height:610px;overflow:hidden}
 .watch{position:absolute;left:33px;top:33px;width:454px;height:454px;border-radius:50%%;overflow:hidden;background:#000;box-shadow:0 0 0 16px #3a3d45,0 0 0 20px #22242a}
+.watch canvas{width:454px;height:454px}
 .watch div{position:absolute;text-align:center;white-space:nowrap;overflow:hidden}
 .dist{left:177px;width:170px;top:34px;font-size:44px}.street{left:62px;width:330px;top:90px;font-size:26px;color:#fff}
 .trip{left:97px;width:260px;top:390px;font-size:24px;color:#b4b4bc}
@@ -35,7 +36,7 @@ const app=Object.assign({count:0,frames:0,theme:null,colors:'',sequence:-1,maneu
 let hold=0;
 for(const item of items){
   const cell=document.createElement('div');cell.className='cell';
-  cell.innerHTML='<div class="watch"><canvas width="454" height="454"></canvas><div class="dist"></div><div class="street"></div><div class="trip"></div></div><div class="note"></div>';
+  cell.innerHTML='<div class="watch"><canvas width="466" height="466"></canvas><div class="dist"></div><div class="street"></div><div class="trip"></div></div><div class="note"></div>';
   document.body.append(cell);
   const c=cell.querySelector('canvas');app.$refs={a:c,b:c};
   buzzed=0;if(item.count)app.count=item.count;

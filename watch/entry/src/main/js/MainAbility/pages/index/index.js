@@ -4,11 +4,13 @@ import brightness from '@system.brightness'
 import { PHONE_PACKAGE, PHONE_FINGERPRINT } from '../../common/environment.js'
 
 // Motor JS muy limitado: sin expresiones regulares y con el mínimo de objetos nuevos.
-var SIZE = 454
+// El canvas usa píxeles reales; el CSS, medidas de diseño que el reloj escala.
+var SIZE = 466
 var UNIT = SIZE / 100
-var TOP = 132 // franja superior: maniobra
-var BOTTOM = 390 // franja inferior: llegada
-var SWAP_EVERY = 20 // el canvas acumula dibujos: cada tantos cuadros se cambia por uno nuevo
+var TOP = 135 // franja superior: maniobra
+var BOTTOM = 400 // franja inferior: llegada
+// El canvas guarda cada trazo hasta destruirse y unos miles reinician el reloj: se cambia por uno nuevo.
+var SWAP_EVERY = 20
 var SILENCE = 15000 // ms sin mensajes para avisar que se perdió el teléfono
 var RELEASE = 45000 // ms adicionales para dejar de mantener la pantalla encendida
 var ALERTS = [200, 50]
@@ -82,19 +84,29 @@ export default {
     this.frames = 0
     this.last = 0
     this.active = false
-    this.client = new P2pClient()
-    this.client.setPeerPkgName(PHONE_PACKAGE)
-    this.client.setPeerFingerPrint(PHONE_FINGERPRINT)
+    this.client = null
     // Conectar durante el arranque congela algunos modelos.
-    this.starter = setTimeout(function () {
-      page.client.registerReceiver({
+    this.starter = setTimeout(function () { page.connect() }, 500)
+  },
+
+  connect() {
+    var page = this
+    // Un reloj sin Wear Engine lanza un error, que sin atrapar deja la pantalla en negro.
+    try {
+      var client = new P2pClient()
+      client.setPeerPkgName(PHONE_PACKAGE)
+      client.setPeerFingerPrint(PHONE_FINGERPRINT)
+      client.registerReceiver({
         onSuccess: function () {},
         onFailure: function () { page.trip = 'Sin conexión' },
         onReceiveMessage: function (data) {
           if (data && !data.isFileType) page.receive(data)
         }
       })
-    }, 500)
+      this.client = client
+    } catch (e) {
+      this.trip = 'Sin conexión'
+    }
   },
 
   receive(raw) {
@@ -163,6 +175,7 @@ export default {
     }
   },
 
+  // Solo los métodos documentados para lite wearable: `fill` y `clearRect` no lo están.
   draw(m) {
     var canvas = this.side === 0 ? this.$refs.a : this.$refs.b
     if (!canvas) return
@@ -171,18 +184,18 @@ export default {
     var i
     c.fillStyle = this.paper
     c.fillRect(0, 0, SIZE, SIZE)
-    for (i = 0; i < m.w.length; i++) this.line(c, m.w[i], UNIT, 0, 0, this.road, 5)
-    for (i = 0; i < m.p.length; i++) this.line(c, m.p[i], UNIT, 0, 0, this.route, 12)
+    this.pen(c, this.road, 5)
+    for (i = 0; i < m.w.length; i++) this.trace(c, m.w[i], UNIT, 0, 0)
+    c.stroke()
+    this.pen(c, this.route, 12)
+    for (i = 0; i < m.p.length; i++) this.trace(c, m.p[i], UNIT, 0, 0)
+    c.stroke()
 
     // Usuario, siempre en (50, 70) y mirando hacia arriba
-    c.fillStyle = theme.ink
-    c.beginPath()
-    c.moveTo(227, 296)
-    c.lineTo(245, 336)
-    c.lineTo(227, 326)
-    c.lineTo(209, 336)
-    c.closePath()
-    c.fill()
+    this.pen(c, theme.ink, 5)
+    this.wedge(c, 233, 304, 215, 344, 233, 334)
+    this.wedge(c, 233, 304, 233, 334, 251, 344)
+    c.stroke()
 
     c.fillStyle = this.paper
     c.fillRect(0, 0, SIZE, TOP)
@@ -190,34 +203,44 @@ export default {
     this.arrow(c, m.d, theme.ink)
   },
 
-  line(c, p, scale, x, y, color, width) {
+  // Entre `pen` y `stroke` caben muchas líneas del mismo color: así cuentan como un solo trazo.
+  pen(c, color, width) {
     c.strokeStyle = color
     c.lineWidth = width
     c.beginPath()
+  },
+
+  trace(c, p, scale, x, y) {
     c.moveTo(x + p[0] * scale, y + p[1] * scale)
     for (var i = 2; i < p.length; i += 2) c.lineTo(x + p[i] * scale, y + p[i + 1] * scale)
-    c.stroke()
+  },
+
+  // Triángulo relleno con líneas desde la punta hasta la base, de (ax, ay) a (bx, by)
+  wedge(c, x, y, ax, ay, bx, by) {
+    for (var i = 0; i <= 6; i++) {
+      c.moveTo(x, y)
+      c.lineTo(ax + (bx - ax) * i / 6, ay + (by - ay) * i / 6)
+    }
   },
 
   arrow(c, turn, ink) {
-    var x = 112
-    var y = 28
+    var x = 115
+    var y = 29
     if (turn === 'D' || turn === 'O') {
-      c.strokeStyle = ink
-      c.lineWidth = 8
-      c.beginPath()
+      this.pen(c, ink, 8)
       c.arc(x + 30, y + 28, 18, 0, 6.28)
       c.stroke()
     }
     if (turn === 'D') {
-      c.fillStyle = ink
-      c.beginPath()
-      c.arc(x + 30, y + 28, 7, 0, 6.28)
-      c.fill()
+      this.pen(c, ink, 8)
+      c.arc(x + 30, y + 28, 4, 0, 6.28)
+      c.stroke()
     }
     var p = ARROWS[turn]
     if (!p) return
-    this.line(c, p, 1, x, y, ink, 9)
+    this.pen(c, ink, 9)
+    this.trace(c, p, 1, x, y)
+    c.stroke()
     if (turn === 'O') return
 
     var n = p.length
@@ -228,13 +251,11 @@ export default {
     dy = dy / size
     var ex = x + p[n - 2]
     var ey = y + p[n - 1]
-    c.fillStyle = ink
-    c.beginPath()
-    c.moveTo(ex + dx * 12, ey + dy * 12)
-    c.lineTo(ex - dx * 8 - dy * 15, ey - dy * 8 + dx * 15)
-    c.lineTo(ex - dx * 8 + dy * 15, ey - dy * 8 - dx * 15)
-    c.closePath()
-    c.fill()
+    this.pen(c, ink, 6)
+    this.wedge(c, ex + dx * 12, ey + dy * 12,
+      ex - dx * 8 - dy * 15, ey - dy * 8 + dx * 15,
+      ex - dx * 8 + dy * 15, ey - dy * 8 - dx * 15)
+    c.stroke()
   },
 
   // Izquierda: 1 corta. Derecha: 2 cortas. Otras: 1 larga. Llegada: 2 largas.
@@ -300,6 +321,6 @@ export default {
     clearTimeout(this.starter)
     clearTimeout(this.timer)
     this.keepOn(false)
-    this.client.unregisterReceiver({ onSuccess: function () {}, onFailure: function () {} })
+    if (this.client) this.client.unregisterReceiver({ onSuccess: function () {}, onFailure: function () {} })
   }
 }

@@ -1,15 +1,27 @@
 // Ejecuta la lógica real de la página con los mensajes de un viaje y genera una vista previa.
 //   node watch/tools/check.mjs viaje.jsonl docs/preview.html
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-const source = readFileSync(new URL('../entry/src/main/js/MainAbility/pages/index/index.js', import.meta.url), 'utf8')
-assert(!/(^|[=(,:\s])\/(?![/*\s])[^/\n]+\/[gimuy]*[.,;)\s]/m.test(source), 'el motor del reloj no admite regex')
+const main = new URL('../entry/src/main/', import.meta.url)
+const read = (path) => readFileSync(new URL(path, main))
+const source = read('js/MainAbility/pages/index/index.js').toString()
+
+// Lo que rechaza el instalador del reloj: regex con error 34 e íconos de otro tamaño con error 40.
+for (const file of readdirSync(new URL('js/', main), { recursive: true }).filter((f) => f.endsWith('.js'))) {
+  const code = read(`js/${file}`).toString().replace(/\/\*[\s\S]*?\*\//g, '')
+  assert(!/(^|[=(,:\s])\/(?![/*\s])[^/\n]+\/[gimuy]*[.,;)\s]|RegExp/m.test(code), `${file}: el motor del reloj no admite regex`)
+}
+for (const [icon, size] of [['icon.png', 104], ['icon_small.png', 92]]) {
+  const png = read(`resources/base/media/${icon}`)
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [size, size], `${icon} debe medir ${size} x ${size}`)
+}
+
 const body = `const PHONE_PACKAGE = 'x', PHONE_FINGERPRINT = 'x';\n` + source.replace(/^import .*$/gm, '').replace('export default', 'return')
 const build = (deps) => new Function('P2pClient', 'vibrator', 'brightness', 'setTimeout', 'clearTimeout', body)(...deps)
-const page = (def, ctx) => {
+const page = (def, refs) => {
   const { data, ...methods } = def
-  return Object.assign({}, data, methods, { $refs: { a: { getContext: () => ctx }, b: { getContext: () => ctx } } })
+  return Object.assign({}, data, methods, { $refs: refs })
 }
 
 const buzzes = []
@@ -20,17 +32,44 @@ class Client {
   registerReceiver(r) { receive = r.onReceiveMessage }
   unregisterReceiver() {}
 }
+// Canvas tan limitado como el del reloj: solo lo documentado para lite wearable y sin liberar lo dibujado.
+const PATH = ['beginPath', 'moveTo', 'lineTo', 'closePath', 'arc', 'rect']
+const PAINT = ['stroke', 'fillRect', 'strokeRect']
+const STYLE = ['fillStyle', 'strokeStyle', 'lineWidth']
+let stored = 0
+let mostStored = 0
 const ctx = new Proxy({}, {
-  get: (t, k) => t[k] ?? ((...a) => a.forEach((n) => assert(Number.isFinite(n), `${String(k)}: ${a}`))),
-  set: (t, k, v) => { t[k] = v; return true },
+  get: (t, k) => {
+    if (STYLE.includes(k)) return t[k]
+    assert(PATH.includes(k) || PAINT.includes(k), `el canvas del reloj no documenta ${String(k)}`)
+    return (...a) => {
+      a.forEach((n) => assert(Number.isFinite(n), `${k}: ${a}`))
+      if (PAINT.includes(k)) mostStored = Math.max(mostStored, ++stored)
+    }
+  },
+  set: (t, k, v) => { assert(STYLE.includes(k), `el canvas del reloj no documenta ${String(k)}`); t[k] = v; return true },
 })
+// Solo existe el canvas visible; al cambiar de lado el reloj destruye el otro con todo lo dibujado.
+let side = 0
+const canvas = (own) => {
+  if (app.side !== own) return undefined
+  if (side !== own) { side = own; stored = 0 }
+  return { getContext: () => ctx }
+}
+const refs = { get a() { return canvas(0) }, get b() { return canvas(1) } }
 // Los temporizadores largos (vigilancia) esperan a `silence`; los demás se disparan al instante.
 let screenOn = false
 let pending = null
 const silence = () => { const f = pending; pending = null; f() }
 const app = page(build([Client, { vibrate: (v) => buzzes.push(v.mode) }, { setKeepScreenOn: (v) => { screenOn = v.keepScreenOn } },
-  (f, ms) => { if (ms < 5000) f(); else pending = f }, () => { pending = null }]), ctx)
+  (f, ms) => { if (ms < 5000) f(); else pending = f }, () => { pending = null }]), refs)
 app.onInit()
+
+const offline = page(build([class { constructor() { throw new Error('sin Wear Engine') } }, {}, { setKeepScreenOn() {} },
+  (f) => f(), () => {}]), {})
+offline.onInit()
+assert.equal(offline.trip, 'Sin conexión', 'sin Wear Engine la app abre y lo dice')
+offline.onDestroy()
 
 const send = (m) => receive(JSON.stringify(m))
 let q = 0
@@ -85,16 +124,17 @@ buzzes.length = 0
 rides.forEach((r) => receive(r))
 assert.equal(app.count, rides.length)
 assert(buzzes.length > 0)
-console.log(`Correcto: ${rides.length} cuadros reales dibujados, ${buzzes.length} vibraciones`)
+assert(mostStored <= 300, `${mostStored} trazos guardados en un canvas: unos miles reinician un GT 6`)
+console.log(`Correcto: ${rides.length} cuadros reales dibujados, ${buzzes.length} vibraciones, máximo ${mostStored} trazos por canvas`)
 
 if (process.argv[3]) {
   writeFileSync(process.argv[3], `<!doctype html><meta charset="utf-8"><title>Vista previa de Rumbo</title>
 <style>body{margin:0;background:#1b1d22;color:#ddd;font:16px sans-serif;display:grid;place-items:center;min-height:100vh}
 #w{position:relative;width:454px;height:454px;border-radius:50%;overflow:hidden;background:#000;box-shadow:0 0 0 14px #3a3d45}
-#w div{position:absolute;text-align:center;white-space:nowrap;overflow:hidden}
+#c{width:454px;height:454px}#w div{position:absolute;text-align:center;white-space:nowrap;overflow:hidden}
 #dist{left:177px;width:170px;top:34px;font-size:44px}#street{left:62px;width:330px;top:90px;font-size:26px;color:#fff}
 #trip{left:97px;width:260px;top:390px;font-size:24px;color:#b4b4bc}input{width:454px}</style>
-<div id="w"><canvas id="c" width="454" height="454"></canvas><div id="dist"></div><div id="street"></div><div id="trip"></div></div>
+<div id="w"><canvas id="c" width="466" height="466"></canvas><div id="dist"></div><div id="street"></div><div id="trip"></div></div>
 <label>Cuadro <span id="n"></span><br><input id="r" type="range" min="0" max="${rides.length - 1}" value="0"></label>
 <label><input id="l" type="checkbox" style="width:auto"> Mapa de día</label>
 <script>
