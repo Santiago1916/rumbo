@@ -34,8 +34,10 @@ Git ignora esos archivos. No los publiques.
 |---|---|
 | `40. Invalid configuration file format` | Que `compatibleSdkVersion` siga en `5.1.0(18)` y los íconos midan 104 × 104 y 92 × 92 |
 | `34. Internal error` | Que no haya expresiones regulares en el JS |
+| `34. Internal error`, o la app no abre | Que el `index.js` compilado pese menos de 48 KB |
 
 Otras apps ya resolvieron estos errores en un [GT 6](https://github.com/ahmetkurtbm/pomodoro-odak) y en un
-[Watch Fit 4](https://github.com/rikurunico/arahin). `make watch-test` revisa los íconos y las expresiones regulares.
+[Watch Fit 4](https://github.com/rikurunico/arahin). `make watch-test` revisa los íconos,
+las expresiones regulares y el peso.
 
 Antes de subir cambios, vuelve a dejar el reloj en development.

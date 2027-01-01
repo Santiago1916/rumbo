@@ -3,13 +3,17 @@
 ## Automático
 
 `make test` y el CI de cada pull request cubren rutas, desvíos, mapa, tamaño de mensajes, reintentos, un viaje completo
-con dobles de prueba y la lógica del reloj con un viaje grabado. No cubren el motor JS del reloj, Bluetooth ni la batería.
+con dobles de prueba y la lógica del reloj con un viaje grabado: aviso de privacidad, demostración, avisos y peso de la
+pantalla. No cubren el motor JS del reloj, Bluetooth ni la batería.
 
 `make validate` recorre seis viajes reales por Cali, en auto, bici y a pie, con 3, 10 y 20 m de ruido de GPS y con un giro
 omitido. Falla si hay un falso desvío, una llegada falsa, un giro sin aviso o un mensaje demasiado grande. Usa servidores
 comunitarios: córrelo antes de un cambio en `core/`, no en cada commit.
 
 ## Prueba en el reloj
+
+Empieza por **Ver demostración**, que no necesita el iPhone. Dura un minuto: debe avisar dos veces antes de cada giro, con
+dos vibraciones cortas, y dos veces en la llegada, con dos largas. Repítela tres veces: la app no debe cerrarse.
 
 Con el esquema Rumbo Development haz dos viajes de 30 minutos en movimiento, con el iPhone bloqueado: uno con
 **Mantener la pantalla encendida** y otro sin ella. No manipules el teléfono ni el reloj mientras conduces.
