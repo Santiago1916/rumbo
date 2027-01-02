@@ -30,13 +30,13 @@ final class HuaweiWatchLink: WatchLink {
     private let phoneFingerprint = "RUMBO"
     private let phonePackage: String
     private let watchPackage: String
-    private let scheme: String
+    private let authCallback: URL
 
     init(credentials: HuaweiCredentials, environment: AppEnvironment) {
         self.credentials = credentials
         phonePackage = environment.phonePackage
         watchPackage = environment.watchPackage
-        scheme = environment.urlScheme
+        authCallback = environment.authCallback
     }
 
     /// Lo pide la persona: puede volver a mostrar la autorización.
@@ -88,7 +88,7 @@ final class HuaweiWatchLink: WatchLink {
         onStatus?("Autoriza en Huawei Health")
         WESAuthClient.sharedInstance()?.auth(
             withClientId: credentials.clientId,
-            scheme: scheme,
+            scheme: authCallback.absoluteString,
             schemeSecret: credentials.schemeSecret,
             clientSecret: credentials.clientSecret,
             srcPkgName: phonePackage,
@@ -101,7 +101,7 @@ final class HuaweiWatchLink: WatchLink {
     }
 
     func handle(_ url: URL) {
-        guard url.scheme?.lowercased() == scheme else { return }
+        guard url.scheme?.lowercased() == authCallback.scheme else { return }
         WESAuthClient.sharedInstance()?.processAuthResult(with: url)
     }
 

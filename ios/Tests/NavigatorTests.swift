@@ -57,6 +57,34 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(navigator.phase, .moving)
     }
 
+    func testOffersTrafficOnlyWhileDriving() async {
+        location.move(0, 0)
+        XCTAssertNil(navigator.trafficDestination)
+        await navigator.start(to: home)
+        // El modo de la búsqueda puede cambiar sin afectar al viaje en curso.
+        navigator.mode = .foot
+        XCTAssertEqual(navigator.trafficDestination, home.coordinate)
+        navigator.stop()
+        XCTAssertNil(navigator.trafficDestination)
+
+        navigator.close()
+        await navigator.start(to: home)
+        XCTAssertEqual(navigator.phase, .moving)
+        XCTAssertNil(navigator.trafficDestination, "a pie no hay tráfico que consultar")
+    }
+
+    func testTrafficLinksPointToTheDestination() {
+        let cali = Coordinate(lat: 3.4516, lon: -76.532)
+        XCTAssertEqual(
+            TrafficApp.waze.url(to: cali).absoluteString,
+            "https://waze.com/ul?ll=3.451600,-76.532000&navigate=yes"
+        )
+        XCTAssertEqual(
+            TrafficApp.appleMaps.url(to: cali).absoluteString,
+            "https://maps.apple.com/?daddr=3.451600,-76.532000&dirflg=d"
+        )
+    }
+
     func testMapThemeCanChangeDuringTheTrip() async {
         location.move(0, 0)
         navigator.settings.theme = .day
@@ -73,6 +101,26 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(makeNavigator().settings, navigator.settings)
         defaults.set(Data("dañado".utf8), forKey: "watchSettings")
         XCTAssertEqual(makeNavigator().settings, WatchSettings())
+    }
+
+    func testShowsNearbyStreets() async {
+        location.move(0, 0)
+        await navigator.start(to: home)
+        let drawn = await eventually {
+            self.location.move(0, 10)
+            return self.navigator.frame?.w.isEmpty == false
+        }
+        XCTAssertTrue(drawn)
+        XCTAssertFalse(navigator.streetsMissing)
+    }
+
+    func testSaysWhenStreetsAreMissing() async {
+        maps.streetsFail = true
+        location.move(0, 0)
+        await navigator.start(to: home)
+        let warned = await eventually { self.navigator.streetsMissing }
+        XCTAssertTrue(warned)
+        XCTAssertEqual(navigator.phase, .moving, "la guía continúa sin calles")
     }
 
     func testNeedsAPosition() async {
@@ -156,6 +204,15 @@ final class NavigatorTests: XCTestCase {
         XCTAssertEqual(environment.name, .development)
         XCTAssertEqual(environment.phonePackage, "org.rumbo.ios.dev")
         XCTAssertEqual(environment.watchPackage, "org.rumbo.watch.dev")
-        XCTAssertEqual(environment.endpoints.routing.scheme, "https")
+        XCTAssertEqual(environment.endpoints, .community)
+    }
+
+    func testHuaweiHealthCanReturnToTheApp() throws {
+        let callback = AppEnvironment.current().authCallback
+        XCTAssertEqual(callback.absoluteString, "rumbowearenginedev://wearengine/callback", "la registrada en Huawei Developers")
+
+        let types = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
+        let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        XCTAssertTrue(schemes.contains(try XCTUnwrap(callback.scheme)), "iOS solo abre los esquemas que declara la app")
     }
 }

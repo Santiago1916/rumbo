@@ -63,8 +63,12 @@ struct ContentView: View {
                 }
             }
             Section {
-                Link("© Colaboradores de OpenStreetMap", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                    .font(.caption)
+                Group {
+                    Link("© Colaboradores de OpenStreetMap", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                    Link("© OpenMapTiles", destination: URL(string: "https://www.openmaptiles.org")!)
+                    Link("OpenFreeMap", destination: URL(string: "https://openfreemap.org")!)
+                }
+                .font(.caption)
             }
         }
     }
@@ -79,7 +83,21 @@ private struct TripView: View {
             if let frame = navigator.frame {
                 WatchPreview(frame: frame)
                 Text(frame.s.isEmpty ? "\(frame.m) m" : "\(frame.m) m · \(frame.s)").font(.title2.bold()).multilineTextAlignment(.center)
-                Text("Llegada \(frame.e)").foregroundStyle(.secondary)
+                Text(navigator.trafficDestination == nil ? "Llegada \(frame.e)" : "Llegada sin tráfico \(frame.e)")
+                    .foregroundStyle(.secondary)
+            }
+            if let destination = navigator.trafficDestination {
+                Menu {
+                    ForEach(TrafficApp.allCases) { app in
+                        Link(app.rawValue, destination: app.url(to: destination))
+                    }
+                } label: {
+                    Label("Ver tráfico", systemImage: "car.2")
+                }
+            }
+            if navigator.streetsMissing, navigator.phase == .moving {
+                Label("No se pudieron cargar las calles. La ruta sigue funcionando.", systemImage: "map")
+                    .font(.footnote).foregroundStyle(.orange)
             }
             VStack {
                 Text(navigator.watchStatus)

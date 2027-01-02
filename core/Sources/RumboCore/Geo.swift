@@ -51,7 +51,7 @@ public enum Geo {
     }
 
     /// Punto del segmento a–b más cercano a `p`: fracción recorrida (0–1) y distancia.
-    static func nearest(to p: Point, from a: Point, _ b: Point) -> (t: Double, distance: Double) {
+    public static func nearest(to p: Point, from a: Point, _ b: Point) -> (t: Double, distance: Double) {
         let dx = b.x - a.x, dy = b.y - a.y
         let square = dx * dx + dy * dy
         let t = square > 0 ? min(1, max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / square)) : 0

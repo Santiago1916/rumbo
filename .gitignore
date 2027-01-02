@@ -1,5 +1,6 @@
 .DS_Store
 core/.build/
+core/.swiftpm/
 
 # Rutas de una sola máquina
 .claude/settings.local.json

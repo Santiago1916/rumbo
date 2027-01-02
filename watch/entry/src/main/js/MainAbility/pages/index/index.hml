@@ -1,10 +1,33 @@
 <stack class="page">
   <canvas if="{{ side === 0 }}" ref="a" class="map"></canvas>
   <canvas if="{{ side === 1 }}" ref="b" class="map"></canvas>
-  <div class="over">
+  <div class="over" onclick="leave">
     <text class="dist" style="color: {{ color }};">{{ dist }}</text>
     <text class="street" style="color: {{ ink }};">{{ street }}</text>
     <div class="gap"></div>
     <text class="trip" style="color: {{ soft }};">{{ trip }}</text>
+    <text if="{{ demo }}" class="tag" style="color: {{ soft }};">Demo</text>
+  </div>
+  <div if="{{ screen === 'home' }}" class="sheet">
+    <text class="title">Rumbo</text>
+    <text class="status">{{ status }}</text>
+    <text class="button" onclick="startDemo">Ver demostración</text>
+    <text class="link" onclick="readNotice">Privacidad</text>
+  </div>
+  <div if="{{ screen === 'notice' }}" class="sheet">
+    <text class="title">Privacidad</text>
+    <text class="notice">Rumbo recibe de tu teléfono</text>
+    <text class="notice">el mapa y los giros de tu ruta.</text>
+    <text class="notice">El reloj no los guarda ni envía,</text>
+    <text class="notice">y no usa GPS ni datos de salud.</text>
+    <text class="link" onclick="readPolicy">Ver política completa</text>
+    <text class="button" onclick="accept">{{ accepted ? 'Volver' : 'Aceptar' }}</text>
+    <text if="{{ !accepted }}" class="link" onclick="quit">Salir</text>
+  </div>
+  <div if="{{ screen === 'policy' }}" class="sheet" onclick="readNotice">
+    <image class="code" src="/common/images/privacy.png"></image>
+    <text class="status">Léela en tu teléfono</text>
+    <text class="address">github.com/Santiago1916/rumbo</text>
+    <text class="link">Volver</text>
   </div>
 </stack>

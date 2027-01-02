@@ -8,7 +8,8 @@ struct AppEnvironment {
     let name: Name
     let phonePackage: String
     let watchPackage: String
-    let urlScheme: String
+    /// A dónde vuelve Huawei Health tras autorizar. Debe ser idéntica a la registrada en Huawei Developers.
+    let authCallback: URL
     let endpoints: OSMEndpoints
 
     static func current(_ bundle: Bundle = .main) -> AppEnvironment {
@@ -24,13 +25,17 @@ struct AppEnvironment {
             return url
         }
         guard let name = Name(rawValue: value("RumboEnvironment")) else { fatalError("Ambiente desconocido") }
+        guard let authCallback = URL(string: value("RumboURLScheme") + "://wearengine/callback") else {
+            fatalError("Esquema inválido en RumboURLScheme")
+        }
         return AppEnvironment(
             name: name,
             phonePackage: value("CFBundleIdentifier"),
             watchPackage: value("RumboWatchPackage"),
-            urlScheme: value("RumboURLScheme"),
+            authCallback: authCallback,
             endpoints: OSMEndpoints(
-                routing: url("RumboRoutingURL"), overpass: url("RumboOverpassURL"), search: url("RumboSearchURL")
+                routing: url("RumboRoutingURL"), tiles: url("RumboTilesURL"),
+                overpass: url("RumboOverpassURL"), search: url("RumboSearchURL")
             )
         )
     }

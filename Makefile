@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help test core-test watch-test ios-project ios-build ios-test watch-env validate preview gifs
+.PHONY: help test core-test watch-test ios-project ios-build ios-test watch-env validate demo preview gifs
 
 ENV ?= development
 SCHEME = $(if $(filter production,$(ENV)),Rumbo Production,Rumbo Development)
@@ -34,6 +34,9 @@ watch-env: ## Apunta el reloj a un ambiente (ENV=development|production)
 
 validate: ## Simula seis viajes reales por Cali con ruido de GPS y giros omitidos (usa la red)
 	swift run --package-path core rumbo-simulate validar
+
+demo: ## Regenera el viaje de demostración del reloj (usa la red)
+	swift run --package-path core rumbo-simulate demo $(CURDIR)/watch/entry/src/main/js/MainAbility/common/demo-trip.js
 
 gifs: ## Regenera los GIF del README (necesita Chrome y Pillow; usa la red)
 	swift run --package-path core rumbo-simulate desvio $(CURDIR)/core/.build/desvio.jsonl

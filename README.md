@@ -9,6 +9,8 @@ y vibra a 200 m y 50 m de cada giro.
 
 > **Prototipo.** Todavía no se ha probado en un reloj real. El primer objetivo es el Huawei Watch GT 6 Pro.
 
+El reloj trae un viaje de demostración de un minuto, que funciona sin el teléfono.
+
 ## Así se ve
 
 Simulaciones con rutas reales de Cali. La imagen la dibuja el mismo código que corre en el reloj.
@@ -63,16 +65,21 @@ Sin el SDK de Huawei la app funciona con vista previa. Para conectar un reloj, s
 | `ops/` | Planeación con [Cauce](https://github.com/ingeniomaps/cauce) |
 
 Más detalle: [arquitectura](docs/ARCHITECTURE.md) · [protocolo](docs/PROTOCOL.md) · [QA](docs/QA.md) ·
-[contribuir](CONTRIBUTING.md)
+[privacidad](docs/PRIVACY.md) · [contribuir](CONTRIBUTING.md)
 
 ## Límites actuales
 
-- Usa servidores comunitarios que reciben origen, destino y búsquedas. Sirven para desarrollar, no para publicar.
-- "Auto o moto" usa rutas de auto. No hay voz, tráfico ni modo sin conexión.
+- Las rutas y búsquedas usan servidores comunitarios, que reciben origen, destino y texto buscado. Sirven para desarrollar,
+  no para publicar.
+- Las calles vienen de [OpenFreeMap](https://openfreemap.org), gratuito y sin garantía de servicio. Si falla, se usa Overpass.
+- "Auto o moto" usa rutas de auto. No hay voz ni modo sin conexión.
+- La hora de llegada no cuenta el tráfico, porque OpenStreetMap no lo tiene. **Ver tráfico** abre el destino en Waze o
+  Apple Maps, que lo reciben solo si pulsas ese botón.
 
 ## Créditos
 
-Datos © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), bajo ODbL.
+[OpenFreeMap](https://openfreemap.org) [© OpenMapTiles](https://www.openmaptiles.org/) Datos de
+[OpenStreetMap](https://www.openstreetmap.org/copyright), bajo ODbL.
 `watch/…/wearengine.js` es de Huawei, bajo Apache-2.0. Las notas de
 [Arahin](https://github.com/rikurunico/arahin) y
 [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios) orientaron la app del reloj.
