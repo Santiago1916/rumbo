@@ -15,6 +15,8 @@ Gracias por ayudar. Los reportes de prueba en relojes reales son lo más valioso
 - Sin firmas ni atribuciones de herramientas de IA en commits, pull requests o comentarios.
 - Código en inglés; textos de la app, comentarios y documentación en español.
 - Un comentario explica el porqué, no lo que el código ya dice.
-- En `watch/` no uses expresiones regulares: el motor del reloj no las admite.
+- En `watch/` no uses expresiones regulares: el motor del reloj no las admite. Cada pantalla compilada debe pesar menos
+  de 48 KB.
+- Si cambia lo que el reloj hace con los datos, actualiza `docs/PRIVACY.md` y sube `NOTICE` en `index.js`.
 
 La planeación vive en `ops/`. El trabajo aprobado está en `ops/planning/BACKLOG.md`.

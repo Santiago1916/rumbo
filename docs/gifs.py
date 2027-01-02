@@ -23,7 +23,7 @@ body{margin:0;background:#fff;font-family:-apple-system,sans-serif;width:%(page)
 .watch{position:absolute;left:33px;top:33px;width:454px;height:454px;border-radius:50%%;overflow:hidden;background:#000;box-shadow:0 0 0 16px #3a3d45,0 0 0 20px #22242a}
 .watch canvas{width:454px;height:454px}
 .watch div{position:absolute;text-align:center;white-space:nowrap;overflow:hidden}
-.dist{left:177px;width:170px;top:34px;font-size:44px}.street{left:62px;width:330px;top:90px;font-size:26px;color:#fff}
+.dist{left:167px;width:200px;top:34px;font-size:44px}.street{left:62px;width:330px;top:90px;font-size:26px;color:#fff}
 .trip{left:97px;width:260px;top:390px;font-size:24px;color:#b4b4bc}
 .note{position:absolute;top:528px;width:520px;text-align:center;font-size:31px;font-weight:600;color:#24292f}
 .buzz .watch{box-shadow:0 0 0 16px #ffc700,0 0 0 20px #22242a}

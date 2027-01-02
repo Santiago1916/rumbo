@@ -1,19 +1,26 @@
 import { P2pClient } from '../wearengine.js'
 import vibrator from '@system.vibrator'
 import brightness from '@system.brightness'
+import storage from '@system.storage'
+import app from '@system.app'
 import { PHONE_PACKAGE, PHONE_FINGERPRINT } from '../../common/environment.js'
+import { DEMO_FRAMES, demoFrame } from '../../common/demo.js'
 
 // Motor JS muy limitado: sin expresiones regulares y con el mínimo de objetos nuevos.
 // El canvas usa píxeles reales; el CSS, medidas de diseño que el reloj escala.
 var SIZE = 466
 var UNIT = SIZE / 100
 var TOP = 135 // franja superior: maniobra
-var BOTTOM = 400 // franja inferior: llegada
+var BOTTOM = 390 // franja inferior: llegada
 // El canvas guarda cada trazo hasta destruirse y unos miles reinician el reloj: se cambia por uno nuevo.
 var SWAP_EVERY = 20
 var SILENCE = 15000 // ms sin mensajes para avisar que se perdió el teléfono
 var RELEASE = 45000 // ms adicionales para dejar de mantener la pantalla encendida
 var ALERTS = [200, 50]
+var DEMO_INTRO = 2500 // ms para leer cómo salir de la demostración
+var DEMO_PACE = 2000 // ms entre cuadros, como en un viaje real
+// Cámbiala cuando cambie docs/PRIVACY.md: así el reloj vuelve a mostrar el aviso.
+var NOTICE = '1'
 
 // Colores del texto según el fondo; los del mapa los elige cada persona en el iPhone.
 var NIGHT = {
@@ -62,13 +69,17 @@ var THEN = {
 
 export default {
   data: {
+    screen: '', // '' mientras abre, 'notice', 'policy', 'home' o 'trip'
+    accepted: false,
+    status: 'Inicia la ruta en tu teléfono',
+    demo: false,
     side: 0,
     dist: 'Rumbo',
     color: '#ffffff',
     ink: '#ffffff',
     soft: '#b4b4bc',
-    street: 'Inicia la ruta',
-    trip: 'en el iPhone'
+    street: '',
+    trip: ''
   },
 
   onInit() {
@@ -86,7 +97,50 @@ export default {
     this.active = false
     this.client = null
     // Conectar durante el arranque congela algunos modelos.
-    this.starter = setTimeout(function () { page.connect() }, 500)
+    this.starter = setTimeout(function () { page.begin() }, 500)
+  },
+
+  begin() {
+    var page = this
+    try {
+      storage.get({
+        key: 'notice',
+        default: '',
+        success: function (value) { page.open(value === NOTICE) },
+        fail: function () { page.open(false) }
+      })
+    } catch (e) {
+      this.open(false)
+    }
+  },
+
+  // Sin aceptar el aviso, el reloj no se conecta con el teléfono.
+  open(accepted) {
+    this.accepted = accepted
+    this.screen = accepted ? 'home' : 'notice'
+    if (accepted) this.connect()
+  },
+
+  accept() {
+    if (this.accepted) {
+      this.screen = 'home'
+      return
+    }
+    // Si no se puede guardar, el aviso sale otra vez al abrir; no impide usar la app.
+    try { storage.set({ key: 'notice', value: NOTICE }) } catch (e) {}
+    this.open(true)
+  },
+
+  readNotice() {
+    this.screen = 'notice'
+  },
+
+  readPolicy() {
+    this.screen = 'policy'
+  },
+
+  quit() {
+    app.terminate()
   },
 
   connect() {
@@ -98,14 +152,14 @@ export default {
       client.setPeerFingerPrint(PHONE_FINGERPRINT)
       client.registerReceiver({
         onSuccess: function () {},
-        onFailure: function () { page.trip = 'Sin conexión' },
+        onFailure: function () { page.status = 'Sin conexión con el teléfono' },
         onReceiveMessage: function (data) {
           if (data && !data.isFileType) page.receive(data)
         }
       })
       this.client = client
     } catch (e) {
-      this.trip = 'Sin conexión'
+      this.status = 'Sin conexión con el teléfono'
     }
   },
 
@@ -116,9 +170,20 @@ export default {
     } catch (e) {
       return
     }
+    // Un viaje real reemplaza la demostración; el final repetido de uno anterior, no.
+    if (this.demo) {
+      if (m.k === 'x') return
+      this.stopDemo()
+    }
+    this.handle(m)
+  },
+
+  handle(m) {
     if (m.k === 's') {
       this.count = 0
       this.restart()
+      this.screen = 'trip'
+      this.side = 1 - this.side // Un canvas nuevo, sin el mapa del viaje anterior
       this.dist = 'Rumbo'
       this.color = this.theme.ink
       this.street = 'Calculando'
@@ -132,6 +197,45 @@ export default {
     }
   },
 
+  startDemo() {
+    var page = this
+    this.demo = true
+    this.handle({ k: 's' })
+    this.street = 'Demostración'
+    this.trip = 'Toca para salir'
+    this.player = setTimeout(function () { page.play(0) }, DEMO_INTRO)
+  },
+
+  // La demostración pasa por el mismo camino que un viaje: dibuja, vibra y mantiene la pantalla encendida.
+  play(index) {
+    var page = this
+    if (index < DEMO_FRAMES) {
+      this.handle(demoFrame(index))
+      this.player = setTimeout(function () { page.play(index + 1) }, DEMO_PACE)
+    } else {
+      this.handle({ k: 'x', a: 1, n: index })
+      this.street = 'Fin de la demostración'
+      this.trip = 'Toca para salir'
+    }
+  },
+
+  stopDemo() {
+    clearTimeout(this.player)
+    clearTimeout(this.timer)
+    if (this.awake) this.keepOn(false)
+    this.demo = false
+    this.active = false
+    this.count = 0
+    this.restart()
+  },
+
+  // Un toque durante un viaje real no hace nada: puede ser un roce al conducir.
+  leave() {
+    if (this.demo) this.stopDemo()
+    else if (this.active) return
+    this.screen = 'home'
+  },
+
   restart() {
     this.sequence = -1
     this.maneuver = -1
@@ -140,6 +244,7 @@ export default {
 
   show(m) {
     this.active = true
+    if (this.screen !== 'trip') this.screen = 'trip'
     if (this.awake !== (m.o === 1)) this.keepOn(m.o === 1)
     this.alert(m)
     var dist = this.distance(m.m)
@@ -279,8 +384,10 @@ export default {
   },
 
   buzz(mode, times) {
-    vibrator.vibrate({ mode: mode })
-    if (times > 1) setTimeout(function () { vibrator.vibrate({ mode: mode }) }, mode === 'long' ? 1200 : 350)
+    var page = this
+    // Si el reloj no puede vibrar o dejar la pantalla encendida, la guía sigue.
+    try { vibrator.vibrate({ mode: mode }) } catch (e) {}
+    if (times > 1) setTimeout(function () { page.buzz(mode, 1) }, mode === 'long' ? 1200 : 350)
   },
 
   distance(meters) {
@@ -295,7 +402,7 @@ export default {
     var page = this
     clearTimeout(this.timer)
     this.timer = setTimeout(function () {
-      page.trip = 'Sin señal del iPhone'
+      page.trip = 'Sin señal del teléfono'
       page.timer = setTimeout(function () { page.keepOn(false) }, RELEASE)
     }, SILENCE)
   },
@@ -314,11 +421,14 @@ export default {
 
   keepOn(on) {
     this.awake = on
-    brightness.setKeepScreenOn({ keepScreenOn: on, success: function () {}, fail: function () {} })
+    try {
+      brightness.setKeepScreenOn({ keepScreenOn: on, success: function () {}, fail: function () {} })
+    } catch (e) {}
   },
 
   onDestroy() {
     clearTimeout(this.starter)
+    clearTimeout(this.player)
     clearTimeout(this.timer)
     this.keepOn(false)
     if (this.client) this.client.unregisterReceiver({ onSuccess: function () {}, onFailure: function () {} })
